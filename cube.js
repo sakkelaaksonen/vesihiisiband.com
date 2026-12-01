@@ -40,6 +40,12 @@
   const forceFullMotion = new URLSearchParams(location.search).get('motion') === 'full';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const fullMotion = () => forceFullMotion || !reducedMotion.matches;
+  // Lets CSS-only motion (face 4's grain and flicker) honour ?motion=full.
+  if (forceFullMotion) document.documentElement.classList.add('motion-full');
+  // ?faceid=1 shows the face number badges (debugging).
+  if (new URLSearchParams(location.search).get('faceid') === '1') {
+    document.documentElement.classList.add('show-faceid');
+  }
   const FLICK_MS = 150; // how far ahead velocity projects the release angle
 
   const opposite = (n) => 7 - n;
@@ -53,6 +59,16 @@
     cube.appendChild(face);
     faces[n] = face;
   }
+
+  // Face 4's duotone/halftone photo (styled in cube.css). The grain,
+  // flicker and vignette on every face are in the face markup (.lofi-fx).
+  const lofi = document.createElement('div');
+  lofi.className = 'lofi';
+  lofi.setAttribute('aria-hidden', 'true');
+  lofi.innerHTML =
+    '<div class="lofi__duo"></div>' +
+    '<div class="lofi__halftone"><div class="lofi__dots"></div></div>';
+  faces[4].prepend(lofi);
 
   // Die orientation. 1, 2 and 3 meet at a corner, as on a real die.
   let front = 1;
@@ -70,7 +86,11 @@
   // Hidden faces restart their CSS animations when shown. Pin the hue
   // animation to the page clock so every face runs in phase (see cube.css;
   // face 5 has its own rotatehue-face5 range). Must run after unhiding.
+  // Face 6 is left out so its hue (and star zoom) start fresh from blue
+  // each time it comes into view.
+  const HUE_RESTART_FACES = new Set(['6']);
   function syncHue(face) {
+    if (HUE_RESTART_FACES.has(face.dataset.face)) return;
     for (const anim of face.querySelector('.huerotate').getAnimations()) {
       if (anim.animationName.startsWith('rotatehue')) {
         anim.currentTime = document.timeline.currentTime;

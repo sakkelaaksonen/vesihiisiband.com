@@ -48,51 +48,301 @@ body {
   Belt faces (around the 1-6 axis), with 1 on top, left to right:
   5 (Dozen poster), 3 (Thundra), 2 (roots picture), 4 (band portrait).
 
-  Face 2 shows one slice of the roots picture, kept at the crop it had
-  when the picture was spread over four faces (slices 0-3; 2 is slice 2).
-  The picture covers the face height; extra width is cropped evenly.
+  Face 2: the roots picture is on a ::before layer that drifts slowly in a
+  circle, 3 min per loop, within a 20% range (+-10% of the screen each
+  way). The layer is scaled up 25% so the drift never uncovers an edge. It
+  shows one slice of the roots picture, kept at the crop it had when the
+  picture was spread over four faces (slices 0-3; this is 2).
+
+  The greensun logo stays still on an ::after layer above it. Both use
+  z-index -1: within the face's own stacking context (isolation, since at
+  rest the face has no transform to create one) that paints them above
+  the face background but below the hue tint and other layers, as before.
 */
-.cube__face[data-face="2"] {
-  --pano-w: max(400vw, calc(100vh * 1280 / 598)); /* image is 1280x598 */
-  --slice: 2;
-  background-image: var(--logo-small), url("./img/juurikasvua_bg.webp");
-  background-size: contain, var(--pano-w) auto;
-  background-position:
-    center center,
-    calc(var(--slice) * -100vw - (var(--pano-w) - 400vw) / 2) center;
+.cube-scene .cube__face[data-face="2"] {
+  background-image: none;
+  isolation: isolate;
 }
 
-/* Face 4: band portrait, no logo. Fills the face in landscape, anchored
-   above centre to keep the faces in view; in portrait it's shown whole
-   across the width on black (cover would show only the middle person). */
-.cube-scene .cube__face[data-face="4"] {
-  background-image: url("./img/portrait.jpg");
-  background-size: cover;
-  background-position: center 35%;
+.cube__face[data-face="2"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--logo-small) center / contain no-repeat;
 }
 
-@media (orientation: portrait) {
-  .cube-scene .cube__face[data-face="4"] {
-    background-size: contain;
-    background-position: center;
+@media (min-width: 1200px) {
+  .cube__face[data-face="2"]::after {
+    background-image: var(--logo-large);
   }
 }
 
-/* Face 3: the Thundra artwork (it has its own band logo), with the
-   starfield. Cover fills the face. In portrait the image is wider than the
-   screen, so it's shifted to put the band logo (which starts ~10% in from
-   the artwork's left edge) at the left of the screen. */
-.cube-scene .cube__face[data-face="3"] {
-  background-image: url("./img/thundra-logo.jpg");
-  background-size: cover;
-  background-position: center;
+.cube__face[data-face="2"]::before {
+  z-index: -1;
+  --pano-w: max(400vw, calc(100vh * 1280 / 598)); /* image is 1280x598 */
+  --slice: 2;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("./img/juurikasvua_bg.webp") no-repeat;
+  background-size: var(--pano-w) auto;
+  background-position: calc(var(--slice) * -100vw - (var(--pano-w) - 400vw) / 2) center;
+  scale: 1.25;
+  animation: face2-drift 180s linear infinite;
+}
+
+/* A 16-point circle of radius 10% (translate % = share of the face size);
+   linear timing keeps the speed even all the way round. */
+@keyframes face2-drift {
+  0% { translate: 10% 0%; }
+  6.25% { translate: 9.24% 3.83%; }
+  12.5% { translate: 7.07% 7.07%; }
+  18.75% { translate: 3.83% 9.24%; }
+  25% { translate: 0% 10%; }
+  31.25% { translate: -3.83% 9.24%; }
+  37.5% { translate: -7.07% 7.07%; }
+  43.75% { translate: -9.24% 3.83%; }
+  50% { translate: -10% 0%; }
+  56.25% { translate: -9.24% -3.83%; }
+  62.5% { translate: -7.07% -7.07%; }
+  68.75% { translate: -3.83% -9.24%; }
+  75% { translate: 0% -10%; }
+  81.25% { translate: 3.83% -9.24%; }
+  87.5% { translate: 7.07% -7.07%; }
+  93.75% { translate: 9.24% -3.83%; }
+  100% { translate: 10% 0%; }
+}
+
+/* Reduced motion: no drift; hold centred. */
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-full) .cube__face[data-face="2"]::before {
+    animation: none;
+  }
+}
+
+/*
+  Face 4: band portrait with a lofi treatment, no logo. cube.js adds the
+  .lofi layers. The photo alternates between a duotone and a halftone
+  rendering (slow crossfade). The grain, flicker and vignette over it are
+  shared by every face (.lofi-fx, below). The duotone colours replace the
+  hue tint on this face.
+
+  Fills the face in landscape, anchored above centre to keep the faces in
+  view; in portrait the .lofi box takes the photo's own aspect ratio and
+  is shown whole across the width on black.
+*/
+.cube-scene .cube__face[data-face="4"] {
+  background-image: none;
+}
+
+.cube__face[data-face="4"] .huerotate {
+  display: none;
+}
+
+.lofi {
+  --photo: url("./img/portrait.jpg");
+  --photo-pos: center 35%;
+  --ink: #0f1d12; /* shadows / halftone dots: green-black */
+  --paper: #e9e1c9; /* highlights / halftone paper: bone */
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 @media (orientation: portrait) {
-  .cube-scene .cube__face[data-face="3"] {
-    /* In portrait, cover makes the image 100vh tall, so 2048/1026 * 100vh
-       wide; skip ~9% of that to start just left of the band logo. */
-    background-position: calc(100vh * 2048 / 1026 * -0.09) center;
+  .lofi {
+    inset: auto 0;
+    top: 50%;
+    transform: translateY(-50%);
+    aspect-ratio: 960 / 769; /* photo size */
+  }
+}
+
+.lofi > *,
+.lofi > *::before,
+.lofi > *::after,
+.lofi__dots {
+  position: absolute;
+  inset: 0;
+}
+
+/* Duotone: max(ink, paper x grey photo) maps black to ink, white to paper. */
+.lofi__duo {
+  background: var(--paper);
+  isolation: isolate;
+}
+
+.lofi__duo::before {
+  content: "";
+  background: var(--photo) var(--photo-pos) / cover no-repeat;
+  filter: grayscale(1) contrast(1.15);
+  mix-blend-mode: multiply;
+}
+
+.lofi__duo::after {
+  content: "";
+  background: var(--ink);
+  mix-blend-mode: lighten;
+}
+
+/* Halftone: a half-transparent dot ramp over the photo averages the two
+   ((photo + ramp) / 2); high contrast then thresholds at 50%, so each
+   cell's dot covers as much as the photo is dark. Screen onto ink and
+   multiply by paper colour it to match the duotone. */
+.lofi__halftone {
+  background: var(--ink);
+  isolation: isolate;
+  opacity: 0.85;
+  animation: lofi-crossfade 12s ease-in-out infinite alternate both;
+}
+
+.lofi__dots {
+  background:
+    radial-gradient(closest-side, rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5)) 0 0 / 7px 7px,
+    var(--photo) var(--photo-pos) / cover no-repeat;
+  filter: grayscale(1) blur(0.5px) contrast(12);
+  mix-blend-mode: screen;
+}
+
+.lofi__halftone::after {
+  content: "";
+  background: var(--paper);
+  mix-blend-mode: multiply;
+}
+
+/* Face 4 in portrait: soften the photo's edges into the black around it. */
+@media (orientation: portrait) {
+  .lofi::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.75) 100%);
+  }
+}
+
+/*
+  Lofi texture on every face (.lofi-fx, in the face markup): film grain,
+  projector flicker and a vignette. Above the picture and its animations,
+  below the links, lighting and debug badge.
+
+  The z-index goes on the layers, not .lofi-fx: a z-indexed container would
+  form its own group, and the grain's overlay blend would then have nothing
+  beneath it to blend with (it just greys the face).
+*/
+.lofi-fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lofi-fx > * {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+/* Film grain: tiled SVG noise, jumped around a few times a second.
+   Dark grain: the noise is remapped to light greys (roughly 0.65-1) and
+   multiplied, so it only ever darkens and never bleaches a face's tone.
+   Tint it per face with a filter (face 5: red). */
+.lofi-fx > .lofi__grain {
+  inset: -50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.8 0 0 0 .45 .8 0 0 0 .45 .8 0 0 0 .45 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+  opacity: 0.6;
+  animation: lofi-grain 0.5s steps(1, end) infinite;
+}
+
+.cube__face[data-face="5"] .lofi__grain {
+  filter: sepia(1) saturate(5) hue-rotate(-35deg);
+}
+
+/* Projector flicker: brief, irregular dips in brightness. */
+.lofi__flicker {
+  background: #000;
+  opacity: 0;
+  animation: lofi-flicker 7s steps(1, end) infinite;
+}
+
+.lofi__vignette {
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.7) 100%);
+}
+
+/* Face 4: start mostly halftone (85%), ease down to 5% (nearly all
+   duotone), and back; 24s per cycle (12s each way). */
+@keyframes lofi-crossfade {
+  from { opacity: 0.85; }
+  to { opacity: 0.05; }
+}
+
+@keyframes lofi-grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-43px, 31px); }
+  40% { transform: translate(37px, -58px); }
+  60% { transform: translate(-71px, -19px); }
+  80% { transform: translate(52px, 47px); }
+}
+
+@keyframes lofi-flicker {
+  0% { opacity: 0; }
+  8% { opacity: 0.07; }
+  9% { opacity: 0; }
+  31% { opacity: 0.12; }
+  32% { opacity: 0.04; }
+  33% { opacity: 0; }
+  57% { opacity: 0.08; }
+  58% { opacity: 0; }
+  79% { opacity: 0.05; }
+  80% { opacity: 0.13; }
+  81% { opacity: 0; }
+}
+
+/* Reduced motion: still grain, no flicker (the slow crossfade stays).
+   cube.html?motion=full sets .motion-full to override. */
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-full) :is(.lofi__grain, .lofi__flicker) {
+    animation: none;
+  }
+}
+
+/*
+  Face 3: the Thundra artwork (it has its own band logo), with the
+  starfield. Drawn on a ::before layer sized like background-size: cover.
+  When it's wider than the screen (most screens; the image is ~2:1) it
+  pans gently from the left edge to the right and back, 2 min per cycle
+  (60s each way); when it fits, the pan distance is zero. Always starts at
+  the left edge: the animation restarts whenever the face comes into view.
+  Animating transform keeps it off the main thread.
+*/
+.cube-scene .cube__face[data-face="3"] {
+  background-image: none;
+}
+
+.cube__face[data-face="3"]::before {
+  --w: max(100vw, calc(100vh * 2048 / 1026)); /* cover width */
+  --h: max(100vh, calc(100vw * 1026 / 2048)); /* cover height */
+  --pan: calc(100vw - var(--w)); /* <= 0: how far it can move left */
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc((100vh - var(--h)) / 2); /* centred if taller than screen */
+  width: var(--w);
+  height: var(--h);
+  background: url("./img/thundra-logo.jpg") center / 100% 100% no-repeat;
+  animation: face3-pan 60s ease-in-out 0s infinite alternate both;
+}
+
+@keyframes face3-pan {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--pan)); }
+}
+
+/* Reduced motion: no pan; hold at the left edge. */
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-full) .cube__face[data-face="3"]::before {
+    animation: none;
   }
 }
 
@@ -168,7 +418,18 @@ body {
 .cube__face[data-face="3"] { --hue-offset: 120deg; }
 .cube__face[data-face="4"] { --hue-offset: 180deg; }
 .cube__face[data-face="5"] { --hue-offset: 240deg; }
-.cube__face[data-face="6"] { --hue-offset: 300deg; }
+/* Face 6 starts from blue (130deg on the base green, as face 5) and sweeps
+   the full wheel. It isn't pinned to the shared hue clock (cube.js), so it
+   starts from blue each time it comes into view. */
+.cube__face[data-face="6"] { --hue-offset: 130deg; }
+
+/* Face 6's star runs the slow zoom cycle at every screen size, starting
+   from its largest point (36% of the 150s cycle: scale 1.8) and shrinking
+   from there. Restarts each time the face comes into view. */
+.cube__face[data-face="6"] .grumbaum--zoomer {
+  transform-origin: center center;
+  animation: grumbaumzoominout 150s -54s infinite;
+}
 
 .cube__face .huerotate {
   animation-name: rotatehue-offset;
@@ -211,6 +472,15 @@ body {
   }
 }
 
+/* Face number badges: hidden unless cube.html?faceid=1 (sets .show-faceid). */
+.cube__debug {
+  display: none;
+}
+
+.show-faceid .cube__debug {
+  display: block;
+}
+
 .cube__debug {
   position: absolute;
   top: 1rem;
@@ -231,9 +501,5 @@ body {
 @media (min-width: 1200px) {
   .cube__face {
     background-image: var(--logo-large);
-  }
-
-  .cube__face[data-face="2"] {
-    background-image: var(--logo-large), url("./img/juurikasvua_bg.webp");
   }
 }
