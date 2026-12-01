@@ -22,6 +22,24 @@ body {
   cursor: grabbing;
 }
 
+/* Fade in from black over the load roll-in (cube.js intro, ~0.35s turn +
+   bounce), so its brightly lit side faces don't flash. Ease-in keeps it
+   darkest early, when the sides show most. Pure CSS: it's black from the
+   first paint and fades even if the script doesn't run. */
+.cube-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #000;
+  pointer-events: none;
+  animation: cube-fade 550ms ease-in forwards;
+}
+
+@keyframes cube-fade {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+
 .cube {
   position: absolute;
   inset: 0;
@@ -29,11 +47,22 @@ body {
   will-change: transform;
 }
 
+/*
+  Faces fill the scene, which is fixed to the visible screen. Not 100vh: on
+  mobile that's the height with the address bar hidden, which pushed the
+  bottom of each face (the links) off-screen.
+
+  isolation: each face is its own stacking context even at rest (when it
+  has no transform), so its links, shading and overlays stay in the face's
+  plane. Without it their z-indexes leaked into the 3D scene and Android's
+  compositor drew the links as a separate plane.
+*/
 .cube__face {
   position: absolute;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
   overflow: hidden;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -321,13 +350,13 @@ body {
 }
 
 .cube__face[data-face="3"]::before {
-  --w: max(100vw, calc(100vh * 2048 / 1026)); /* cover width */
-  --h: max(100vh, calc(100vw * 1026 / 2048)); /* cover height */
+  --w: max(100vw, calc(100dvh * 2048 / 1026)); /* cover width */
+  --h: max(100dvh, calc(100vw * 1026 / 2048)); /* cover height */
   --pan: calc(100vw - var(--w)); /* <= 0: how far it can move left */
   content: "";
   position: absolute;
   left: 0;
-  top: calc((100vh - var(--h)) / 2); /* centred if taller than screen */
+  top: calc((100dvh - var(--h)) / 2); /* centred if taller than screen */
   width: var(--w);
   height: var(--h);
   background: url("./img/thundra-logo.jpg") center / 100% 100% no-repeat;
@@ -400,6 +429,30 @@ body {
 
 .cube-scene .cube__face[data-face="3"] .links a:hover {
   --link-invert: 0;
+}
+
+/* main.css sizes its full-screen layers with 100vw/100vh; inside a face,
+   size them to the face (the visible screen) instead, see .cube__face. */
+.cube__face .fullscreen,
+.cube__face .grumbaum__link,
+.cube__face .links {
+  width: 100%;
+}
+
+.cube__face .fullscreen {
+  height: 100%;
+}
+
+@media (orientation: landscape) {
+  .cube__face .grumbaum__img {
+    max-height: 100dvh;
+  }
+}
+
+@media (orientation: landscape) and (max-device-width: 1200px) {
+  .cube__face .grumbaum__img--wrapper {
+    height: 100dvh;
+  }
 }
 
 /* Dark bevel edges and whole-face light tone; cube.js sets the background
