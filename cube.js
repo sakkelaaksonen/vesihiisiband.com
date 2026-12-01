@@ -117,16 +117,24 @@
 
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-  // Shade face n, rotated theta degrees about `axis` from facing the viewer.
-  function lightFace(n, axis, theta) {
-    const t = (theta * Math.PI) / 180;
-    const c = Math.cos(t);
-    const s = Math.sin(t);
+  // A rotation about one axis ('x' or 'y'), as a DOMMatrix (same
+  // conventions as CSS rotateX/rotateY).
+  const rotation = (axis, deg) =>
+    axis === 'x'
+      ? new DOMMatrix().rotateAxisAngle(1, 0, 0, deg)
+      : new DOMMatrix().rotateAxisAngle(0, 1, 0, deg);
+
+  // Shade face n, whose orientation (from facing the viewer) is the
+  // rotation matrix m.
+  function lightFace(n, m) {
     // The face's own x/y axes and normal, in world space.
-    const [X, Y, N] =
-      axis === 'x'
-        ? [[1, 0, 0], [0, c, s], [0, -s, c]]
-        : [[c, 0, -s], [0, 1, 0], [s, 0, c]];
+    const dir = (x, y, z) => {
+      const p = m.transformPoint(new DOMPoint(x, y, z));
+      return [p.x, p.y, p.z];
+    };
+    const X = dir(1, 0, 0);
+    const Y = dir(0, 1, 0);
+    const N = dir(0, 0, 1);
     const lx = dot(LIGHT, X);
     const ly = dot(LIGHT, Y);
 
@@ -158,7 +166,7 @@
   let ringAxis = 'y';
 
   function lightRing(angle) {
-    for (const n in ring) lightFace(n, ringAxis, ring[n] + angle);
+    for (const n in ring) lightFace(n, rotation(ringAxis, ring[n] + angle));
   }
 
   function showOnly(visible) {
@@ -234,23 +242,12 @@
     }
   }
 
-  // Animate from `from` to `target` with a damped spring, starting at the
-  // release velocity so a flick carries straight into the settle. The same
-  // spring drives both completing a turn and returning to flat.
-  function snapTo(axis, from, target, velocity = 0) {
-    busy = true;
-    const finish = () => {
-      if (target !== 0) commit(axis, Math.sign(target));
-      layoutRest();
-      busy = false;
-      if (targetFace !== null) continueToTarget();
-      else writeHash();
-    };
-    const { k, c, noOvershoot } = fullMotion() ? SPRING_FULL : SPRING_REDUCED;
-    const side = Math.sign(from - target);
-
-    let x = from;
-    let v = velocity;
+  // Run a damped spring from x0 (velocity v0) to `target`, calling
+  // onFrame(x, v) each frame and onDone() once it has settled.
+  function runSpring(x0, v0, target, { k, c, noOvershoot }, onFrame, onDone) {
+    const side = Math.sign(x0 - target);
+    let x = x0;
+    let v = v0;
     let last = performance.now();
     const step = (now) => {
       // Fixed substeps keep the spring stable on slow or dropped frames.
@@ -264,13 +261,33 @@
       }
       // A hard flick can still carry a critically damped spring past the
       // target; with reduced motion, stop at it instead.
-      if (noOvershoot && Math.sign(x - target) !== side) return finish();
+      if (noOvershoot && Math.sign(x - target) !== side) return onDone();
       // Stop once the remaining motion is imperceptible.
-      if (Math.abs(x - target) < 0.3 && Math.abs(v) < 0.005) return finish();
-      setAngle(axis, x, v);
+      if (Math.abs(x - target) < 0.3 && Math.abs(v) < 0.005) return onDone();
+      onFrame(x, v);
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+  }
+
+  // Animate from `from` to `target` with a damped spring, starting at the
+  // release velocity so a flick carries straight into the settle. The same
+  // spring drives both completing a turn and returning to flat.
+  function snapTo(axis, from, target, velocity = 0) {
+    busy = true;
+    const finish = () => {
+      if (target !== 0) commit(axis, Math.sign(target));
+      layoutRest();
+      busy = false;
+      if (autoActive) return continueAuto();
+      if (targetFace !== null) continueToTarget();
+      else writeHash();
+      // A face change by the user (drag, key or #n link) resets the
+      // auto-rotator to 30s.
+      if (target !== 0) scheduleAuto(AUTO_AFTER_USER_MS);
+    };
+    const spring = fullMotion() ? SPRING_FULL : SPRING_REDUCED;
+    runSpring(from, velocity, target, spring, (x, v) => setAngle(axis, x, v), finish);
   }
 
   function rotate(axis, dir) {
@@ -336,6 +353,51 @@
     targetFace = n;
     continueToTarget();
   });
+
+  // --- Auto-rotator ---
+  // Every 20-120s, turn up / down / not at all, plus left / right / not
+  // at all (a diagonal is two quarter turns in a row). Neither: stay on
+  // this face and pick a new time. A face change by the user resets the
+  // wait to 30s. Off with reduced motion unless ?motion=full.
+
+  const AUTO_MIN_MS = 20000;
+  const AUTO_MAX_MS = 120000;
+  const AUTO_AFTER_USER_MS = 30000;
+  const VERTICAL = [['x', 1], ['x', -1], null]; // up, down, none
+  const HORIZONTAL = [['y', -1], ['y', 1], null]; // left, right, none
+
+  let autoTimer = null;
+  let autoActive = false; // an auto turn sequence is running
+  let autoMoves = []; // remaining quarter turns in it
+
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const randomAutoDelay = () => AUTO_MIN_MS + Math.random() * (AUTO_MAX_MS - AUTO_MIN_MS);
+
+  function scheduleAuto(ms) {
+    clearTimeout(autoTimer);
+    if (!fullMotion()) return;
+    autoTimer = setTimeout(autoTick, ms);
+  }
+
+  function autoTick() {
+    if (document.hidden) return scheduleAuto(randomAutoDelay());
+    // The user is mid-gesture or something is already moving: don't turn
+    // the cube out from under them.
+    if (busy || drag || targetFace !== null) return scheduleAuto(AUTO_AFTER_USER_MS);
+
+    autoMoves = [pick(VERTICAL), pick(HORIZONTAL)].filter(Boolean);
+    if (autoMoves.length === 0) return scheduleAuto(randomAutoDelay());
+    autoActive = true;
+    rotate(...autoMoves.shift());
+  }
+
+  // Called from snapTo's finish while an auto sequence runs.
+  function continueAuto() {
+    if (autoMoves.length) return rotate(...autoMoves.shift());
+    autoActive = false;
+    writeHash();
+    scheduleAuto(randomAutoDelay());
+  }
 
   // --- Pointer (touch + mouse) dragging ---
 
@@ -442,4 +504,68 @@
   writeHash();
   // The first face's animation may (re)start after this script runs.
   requestAnimationFrame(() => requestAnimationFrame(() => syncHue(faces[front])));
+
+  // Intro: the chosen face rolls in diagonally from the top right. It opens
+  // tilted 35deg along the diagonal (its left and bottom neighbours
+  // showing), rolls down-left onto the screen in 0.35s easing in
+  // (accelerating), then a spring takes over with part of that speed so it
+  // swings a little past and settles. Skipped with reduced motion unless
+  // ?motion=full.
+  const INTRO_ANGLE = 35; // total tilt along the diagonal
+  const INTRO_MS = 350;
+  const INTRO_BOUNCE = 0.4; // share of the arrival speed carried into the bounce
+  const SPRING_INTRO = spring(0.014, 0.65); // quicker than a normal turn
+  const easeIn = (t) => t * t; // quadratic ease-in
+
+  // Turning about both axes at once shows three faces, so lay the cube out
+  // as a solid box W x H x W: front, left (W x H, depth W) and bottom
+  // (stretched from H to W deep).
+  function layoutIntro() {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    scene.style.perspective = `${Math.max(W, H) * 1.5}px`;
+    showOnly({
+      [front]: `translateZ(${W / 2}px)`,
+      [opposite(right)]: `rotateY(-90deg) translateZ(${W / 2}px)`,
+      [opposite(top)]: `rotateX(-90deg) translateZ(${H / 2}px) scaleY(${W / H})`,
+    });
+    ring = {}; // lighting is done by setIntroTilt
+  }
+
+  // Tilt `deg` along the diagonal: positive rotateX and rotateY push the
+  // front face toward the top right.
+  function setIntroTilt(deg) {
+    const a = deg / Math.SQRT2;
+    cube.style.transform = `translateZ(${-window.innerWidth / 2}px) rotateX(${a}deg) rotateY(${a}deg)`;
+    const base = new DOMMatrix().rotateAxisAngle(1, 0, 0, a).rotateAxisAngle(0, 1, 0, a);
+    lightFace(front, base);
+    lightFace(opposite(right), base.rotateAxisAngle(0, 1, 0, -90));
+    lightFace(opposite(top), base.rotateAxisAngle(1, 0, 0, -90));
+  }
+
+  if (fullMotion()) {
+    busy = true; // no dragging until the intro has settled
+    layoutIntro();
+    setIntroTilt(INTRO_ANGLE);
+    const done = () => {
+      layoutRest();
+      busy = false;
+      writeHash();
+    };
+    let t0 = null;
+    const step = (now) => {
+      t0 ??= now;
+      const t = (now - t0) / INTRO_MS;
+      if (t >= 1) {
+        // Speed at the end of the ease-in A(1 - t^2): -2A / INTRO_MS deg/ms.
+        const arrival = (-2 * INTRO_ANGLE) / INTRO_MS;
+        return runSpring(0, arrival * INTRO_BOUNCE, 0, SPRING_INTRO, setIntroTilt, done);
+      }
+      setIntroTilt(INTRO_ANGLE * (1 - easeIn(t)));
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  scheduleAuto(randomAutoDelay());
 })();

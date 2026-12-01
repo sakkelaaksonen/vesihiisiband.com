@@ -22,6 +22,24 @@ body {
   cursor: grabbing;
 }
 
+/* Fade in from black over the load roll-in (cube.js intro, ~0.35s turn +
+   bounce), so its brightly lit side faces don't flash. Ease-in keeps it
+   darkest early, when the sides show most. Pure CSS: it's black from the
+   first paint and fades even if the script doesn't run. */
+.cube-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #000;
+  pointer-events: none;
+  animation: cube-fade 550ms ease-in forwards;
+}
+
+@keyframes cube-fade {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+
 .cube {
   position: absolute;
   inset: 0;
