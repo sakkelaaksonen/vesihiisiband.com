@@ -46,49 +46,49 @@ body {
 
 /*
   Belt faces (around the 1-6 axis), with 1 on top, left to right:
-  5 (Dozen poster), 3 (Thundra), 2 (roots picture), 4 (band portrait).
+  5 (Dozen poster), 3 (Thundra), 2 (toad slime), 4 (band portrait).
 
-  Face 2: the roots picture is on a ::before layer that drifts slowly in a
-  circle, 3 min per loop, within a 20% range (+-10% of the screen each
-  way). The layer is scaled up 25% so the drift never uncovers an edge. It
-  shows one slice of the roots picture, kept at the crop it had when the
-  picture was spread over four faces (slices 0-3; this is 2).
-
-  The greensun logo stays still on an ::after layer above it. Both use
-  z-index -1: within the face's own stacking context (isolation, since at
-  rest the face has no transform to create one) that paints them above
-  the face background but below the hue tint and other layers, as before.
+  Face 2: the toad-slime artwork (square, with the Vesihiisi logo in its
+  centre, so the separate greensun logo is left off).
+  - ::after: the sharp image, a square 125% of the screen's shorter side
+    (so the whole logo shows, with room to drift), edges faded out. It
+    drifts slowly in a circle, 3 min per loop, within a 20% range (+-10%
+    of its size each way).
+  - ::before: a blurred, darkened fill covering the whole face, for the
+    space around the square on wide or tall screens. It uses only the
+    dark slime texture from the image's top-left corner, enlarged, so the
+    bright spiral doesn't glow out around the sharp image.
+  Both use z-index -1 within the face's own stacking context (isolation;
+  at rest the face has no transform to create one), so they sit under
+  the hue tint and everything else.
 */
 .cube-scene .cube__face[data-face="2"] {
   background-image: none;
   isolation: isolate;
 }
 
-.cube__face[data-face="2"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--logo-small) center / contain no-repeat;
-}
-
-@media (min-width: 1200px) {
-  .cube__face[data-face="2"]::after {
-    background-image: var(--logo-large);
-  }
-}
-
 .cube__face[data-face="2"]::before {
-  z-index: -1;
-  --pano-w: max(400vw, calc(100vh * 1280 / 598)); /* image is 1280x598 */
-  --slice: 2;
   content: "";
   position: absolute;
-  inset: 0;
-  background: url("./img/juurikasvua_bg.webp") no-repeat;
-  background-size: var(--pano-w) auto;
-  background-position: calc(var(--slice) * -100vw - (var(--pano-w) - 400vw) / 2) center;
-  scale: 1.25;
+  inset: -10%; /* blur would otherwise fade at the edges */
+  z-index: -1;
+  /* 300% of the face: the visible part is the image's top-left third. */
+  background: url("./img/toad-slime.jpg") 0 0 / max(300vw, 300vh) auto no-repeat;
+  filter: blur(6px) brightness(0.55);
+}
+
+.cube__face[data-face="2"]::after {
+  --size: min(125vh, 125vw);
+  content: "";
+  position: absolute;
+  left: calc(50% - var(--size) / 2);
+  top: calc(50% - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  z-index: -1;
+  background: url("./img/toad-slime.jpg") center / cover no-repeat;
+  /* Long, gradual fade from about half the radius out to the edge. */
+  mask-image: radial-gradient(closest-side, #000 45%, transparent 100%);
   animation: face2-drift 180s linear infinite;
 }
 
@@ -116,7 +116,7 @@ body {
 
 /* Reduced motion: no drift; hold centred. */
 @media (prefers-reduced-motion: reduce) {
-  html:not(.motion-full) .cube__face[data-face="2"]::before {
+  html:not(.motion-full) .cube__face[data-face="2"]::after {
     animation: none;
   }
 }
@@ -470,6 +470,11 @@ body {
   to {
     filter: hue-rotate(var(--hue-offset, 0deg));
   }
+}
+
+/* Social links hidden with cube.html?nologo=1 (sets .hide-links). */
+.hide-links .cube-scene .links {
+  display: none;
 }
 
 /* Face number badges: hidden unless cube.html?faceid=1 (sets .show-faceid). */

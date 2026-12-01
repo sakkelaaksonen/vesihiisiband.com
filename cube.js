@@ -42,10 +42,11 @@
   const fullMotion = () => forceFullMotion || !reducedMotion.matches;
   // Lets CSS-only motion (face 4's grain and flicker) honour ?motion=full.
   if (forceFullMotion) document.documentElement.classList.add('motion-full');
+  const params = new URLSearchParams(location.search);
   // ?faceid=1 shows the face number badges (debugging).
-  if (new URLSearchParams(location.search).get('faceid') === '1') {
-    document.documentElement.classList.add('show-faceid');
-  }
+  if (params.get('faceid') === '1') document.documentElement.classList.add('show-faceid');
+  // ?nologo=1 hides the social links on every face.
+  if (params.get('nologo') === '1') document.documentElement.classList.add('hide-links');
   const FLICK_MS = 150; // how far ahead velocity projects the release angle
 
   const opposite = (n) => 7 - n;
@@ -433,9 +434,10 @@
     rotate(...move);
   });
 
-  // Open on the face named in the URL, without animating.
-  const initial = faceFromHash();
-  if (initial !== null) for (const m of pathTo(initial)) commit(...m);
+  // Open on the face named in the URL, or a random one if there isn't one,
+  // without animating.
+  const initial = faceFromHash() ?? 1 + Math.floor(Math.random() * 6);
+  for (const m of pathTo(initial)) commit(...m);
   layoutRest();
   writeHash();
   // The first face's animation may (re)start after this script runs.
