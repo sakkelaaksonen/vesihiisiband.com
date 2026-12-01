@@ -101,8 +101,9 @@ body {
   position: absolute;
   inset: -10%; /* blur would otherwise fade at the edges */
   z-index: -1;
-  /* 300% of the face: the visible part is the image's top-left third. */
-  background: url("./img/toad-slime.jpg") 0 0 / max(300vw, 300vh) auto no-repeat;
+  /* 400% of the face: the visible part is the image's top-left quarter,
+     which stays clear of the logo (a third reached the edge of its V). */
+  background: url("./img/toad-slime.jpg") 0 0 / max(400vw, 400dvh) auto no-repeat;
   filter: blur(6px) brightness(0.55);
 }
 
