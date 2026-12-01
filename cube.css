@@ -472,6 +472,11 @@ body {
   }
 }
 
+/* Social links hidden with cube.html?nologo=1 (sets .hide-links). */
+.hide-links .cube-scene .links {
+  display: none;
+}
+
 /* Face number badges: hidden unless cube.html?faceid=1 (sets .show-faceid). */
 .cube__debug {
   display: none;
