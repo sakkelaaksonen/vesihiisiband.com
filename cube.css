@@ -73,10 +73,10 @@ body {
   background-size: contain;
 }
 
-/* Face 1: the greensun logo on its own layer, starting at 20% of its size
-   and growing to full over 4s, each time the face comes into view (hidden
-   faces restart their animations when shown). z-index -1 keeps it under
-   the stars, star and hue tint, as a background. */
+/* Face 1: the greensun logo on its own layer, looping face1-logo-fly from
+   the start each time the face comes into view (hidden faces restart their
+   animations when shown). z-index -1 keeps it under the stars, star and
+   hue tint, as a background. */
 .cube-scene .cube__face[data-face="1"] {
   background-image: none;
 }
@@ -87,28 +87,17 @@ body {
   inset: 0;
   z-index: -1;
   background: var(--logo-small) center / contain no-repeat;
-  /* Grow in (0-4s), then loop face1-logo-fly from 4s. */
-  animation:
-    face1-logo-zoom 4s cubic-bezier(0.2, 0.7, 0.3, 1) both,
-    face1-logo-fly 18.5s 4s infinite;
+  animation: face1-logo-fly 33s infinite;
 }
 
-@keyframes face1-logo-zoom {
-  from { scale: 0.2; }
-  to { scale: 1; }
-}
-
-/* 18.5s loop: hold 11s (so the first fly-out is 15s after the face
-   appears), fly out through the viewer in 1.5s (accelerating, swelling to
-   8x and fading), stay gone for 2s, then fly back in from 5% to full in
-   4s. */
+/* 33s loop: grow from nothing to full size in 25s (easing out), hold 5s,
+   fly out through the viewer in 3s (accelerating, swelling to 8x and
+   fading), then restart from nothing. */
 @keyframes face1-logo-fly {
-  0% { scale: 1; opacity: 1; animation-timing-function: linear; }
-  59.46% { scale: 1; opacity: 1; animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
-  67.57% { scale: 8; opacity: 0; animation-timing-function: steps(1, end); }
-  78.37% { scale: 0.05; opacity: 0; animation-timing-function: steps(1, end); }
-  78.38% { scale: 0.05; opacity: 1; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
-  100% { scale: 1; opacity: 1; }
+  0% { scale: 0; opacity: 1; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  75.76% { scale: 1; opacity: 1; animation-timing-function: linear; }
+  90.91% { scale: 1; opacity: 1; animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
+  100% { scale: 8; opacity: 0; }
 }
 
 .motion-reduced .cube__face[data-face="1"]::before {
