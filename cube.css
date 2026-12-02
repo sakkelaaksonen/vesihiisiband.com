@@ -36,8 +36,13 @@ body {
 }
 
 @keyframes cube-fade {
-  from { opacity: 1; }
-  to { opacity: 0; visibility: hidden; }
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 
 .cube {
@@ -73,10 +78,77 @@ body {
   background-size: contain;
 }
 
-/* Face 1: the greensun logo on its own layer, starting at 20% of its size
-   and growing to full over 4s, each time the face comes into view (hidden
-   faces restart their animations when shown). z-index -1 keeps it under
-   the stars, star and hue tint, as a background. */
+/* Each face's hue cycle starts from its own offset, 60deg apart, so faces
+   keep distinct colours from each other throughout the animation. (Kept
+   before the more specific per-face rules below.) */
+.cube__face[data-face="1"] {
+  --hue-offset: 0deg;
+}
+.cube__face[data-face="2"] {
+  --hue-offset: 60deg;
+}
+.cube__face[data-face="3"] {
+  --hue-offset: 120deg;
+}
+.cube__face[data-face="4"] {
+  --hue-offset: 180deg;
+}
+.cube__face[data-face="5"] {
+  --hue-offset: 240deg;
+}
+/* Face 6 starts from blue (130deg on the base green, as face 4) and sweeps
+   the full wheel. It isn't pinned to the shared hue clock (cube.js), so it
+   starts from blue each time it comes into view. */
+.cube__face[data-face="6"] {
+  --hue-offset: 130deg;
+}
+
+.cube__face .huerotate {
+  animation-name: rotatehue-offset;
+}
+
+/* Face 4 (Dozen): start from blue and swing the short way round through
+   cyan and green to a green-yellow peak, never reaching yellow. Angles are
+   for the base `green` layer: 130deg -> hue ~240 (blue), -30deg -> hue ~90
+   (chartreuse); yellow would be at about -50deg. (Keyframe name kept from
+   when the poster was face 5.) */
+.cube__face[data-face="4"] .huerotate {
+  animation-name: rotatehue-face5;
+}
+
+@keyframes rotatehue-face5 {
+  0% {
+    filter: hue-rotate(130deg);
+  }
+
+  50% {
+    filter: hue-rotate(-30deg);
+  }
+
+  to {
+    filter: hue-rotate(130deg);
+  }
+}
+
+/* Same as rotatehue in animations.css, shifted by --hue-offset. */
+@keyframes rotatehue-offset {
+  0% {
+    filter: hue-rotate(var(--hue-offset, 0deg));
+  }
+
+  50% {
+    filter: hue-rotate(calc(var(--hue-offset, 0deg) + 359deg));
+  }
+
+  to {
+    filter: hue-rotate(var(--hue-offset, 0deg));
+  }
+}
+
+/* Face 1: the greensun logo on its own layer, looping face1-logo-fly from
+   the start each time the face comes into view (hidden faces restart their
+   animations when shown). z-index -1 keeps it under the stars, star and
+   hue tint, as a background. */
 .cube-scene .cube__face[data-face="1"] {
   background-image: none;
 }
@@ -87,28 +159,32 @@ body {
   inset: 0;
   z-index: -1;
   background: var(--logo-small) center / contain no-repeat;
-  /* Grow in (0-4s), then loop face1-logo-fly from 4s. */
-  animation:
-    face1-logo-zoom 4s cubic-bezier(0.2, 0.7, 0.3, 1) both,
-    face1-logo-fly 18.5s 4s infinite;
+  animation: face1-logo-fly 33s infinite;
 }
 
-@keyframes face1-logo-zoom {
-  from { scale: 0.2; }
-  to { scale: 1; }
-}
-
-/* 18.5s loop: hold 11s (so the first fly-out is 15s after the face
-   appears), fly out through the viewer in 1.5s (accelerating, swelling to
-   8x and fading), stay gone for 2s, then fly back in from 5% to full in
-   4s. */
+/* 33s loop: grow from nothing to full size in 25s (easing out), hold 5s,
+   fly out through the viewer in 3s (accelerating, swelling to 8x and
+   fading), then restart from nothing. */
 @keyframes face1-logo-fly {
-  0% { scale: 1; opacity: 1; animation-timing-function: linear; }
-  59.46% { scale: 1; opacity: 1; animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6); }
-  67.57% { scale: 8; opacity: 0; animation-timing-function: steps(1, end); }
-  78.37% { scale: 0.05; opacity: 0; animation-timing-function: steps(1, end); }
-  78.38% { scale: 0.05; opacity: 1; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
-  100% { scale: 1; opacity: 1; }
+  0% {
+    scale: 0;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  75.76% {
+    scale: 1;
+    opacity: 1;
+    animation-timing-function: linear;
+  }
+  90.91% {
+    scale: 1;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.6, 0, 1, 0.6);
+  }
+  100% {
+    scale: 8;
+    opacity: 0;
+  }
 }
 
 .motion-reduced .cube__face[data-face="1"]::before {
@@ -170,23 +246,57 @@ body {
 /* A 16-point circle of radius 10% (translate % = share of the face size);
    linear timing keeps the speed even all the way round. */
 @keyframes face2-drift {
-  0% { translate: 10% 0%; }
-  6.25% { translate: 9.24% 3.83%; }
-  12.5% { translate: 7.07% 7.07%; }
-  18.75% { translate: 3.83% 9.24%; }
-  25% { translate: 0% 10%; }
-  31.25% { translate: -3.83% 9.24%; }
-  37.5% { translate: -7.07% 7.07%; }
-  43.75% { translate: -9.24% 3.83%; }
-  50% { translate: -10% 0%; }
-  56.25% { translate: -9.24% -3.83%; }
-  62.5% { translate: -7.07% -7.07%; }
-  68.75% { translate: -3.83% -9.24%; }
-  75% { translate: 0% -10%; }
-  81.25% { translate: 3.83% -9.24%; }
-  87.5% { translate: 7.07% -7.07%; }
-  93.75% { translate: 9.24% -3.83%; }
-  100% { translate: 10% 0%; }
+  0% {
+    translate: 10% 0%;
+  }
+  6.25% {
+    translate: 9.24% 3.83%;
+  }
+  12.5% {
+    translate: 7.07% 7.07%;
+  }
+  18.75% {
+    translate: 3.83% 9.24%;
+  }
+  25% {
+    translate: 0% 10%;
+  }
+  31.25% {
+    translate: -3.83% 9.24%;
+  }
+  37.5% {
+    translate: -7.07% 7.07%;
+  }
+  43.75% {
+    translate: -9.24% 3.83%;
+  }
+  50% {
+    translate: -10% 0%;
+  }
+  56.25% {
+    translate: -9.24% -3.83%;
+  }
+  62.5% {
+    translate: -7.07% -7.07%;
+  }
+  68.75% {
+    translate: -3.83% -9.24%;
+  }
+  75% {
+    translate: 0% -10%;
+  }
+  81.25% {
+    translate: 3.83% -9.24%;
+  }
+  87.5% {
+    translate: 7.07% -7.07%;
+  }
+  93.75% {
+    translate: 9.24% -3.83%;
+  }
+  100% {
+    translate: 10% 0%;
+  }
 }
 
 /* Face 6: the hiisigrid sphere as the main picture, under a blurred ring
@@ -307,10 +417,18 @@ body {
 /* Scaled from the top-left corner; translate % is of the face size, and
    always between -(scale - 1) * 100% and 0 so the picture covers the face. */
 @keyframes face6-bg-roam {
-  0% { transform: translate(0, 0) scale(3); } /* top left */
-  33% { transform: translate(-140%, 0) scale(2.4); } /* top right */
-  66% { transform: translate(0, -70%) scale(1.7); } /* bottom left */
-  100% { transform: translate(-10%, -10%) scale(1.2); } /* centred */
+  0% {
+    transform: translate(0, 0) scale(3);
+  } /* top left */
+  33% {
+    transform: translate(-140%, 0) scale(2.4);
+  } /* top right */
+  66% {
+    transform: translate(0, -70%) scale(1.7);
+  } /* bottom left */
+  100% {
+    transform: translate(-10%, -10%) scale(1.2);
+  } /* centred */
 }
 
 .motion-reduced .bgroam {
@@ -395,7 +513,8 @@ body {
 
 .lofi__duo::before {
   content: "";
-  background: var(--photo) var(--photo-pos) / cover no-repeat;
+  background:
+    var(--photo) var(--photo-pos) / var(--photo-size, cover) var(--photo-repeat, no-repeat);
   filter: grayscale(1) contrast(1.15);
   mix-blend-mode: multiply;
 }
@@ -419,8 +538,9 @@ body {
 
 .lofi__dots {
   background:
-    radial-gradient(closest-side, rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5)) 0 0 / 7px 7px,
-    var(--photo) var(--photo-pos) / cover no-repeat;
+    radial-gradient(closest-side, rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5)) 0 0 / var(--dot, 7px)
+    var(--dot, 7px),
+    var(--photo) var(--photo-pos) / var(--photo-size, cover) var(--photo-repeat, no-repeat);
   filter: grayscale(1) blur(0.5px) contrast(12);
   mix-blend-mode: screen;
 }
@@ -448,15 +568,64 @@ body {
   the face around the photo box. Same duotone + halftone treatment, but
   static at 85% halftone, turned upside down and zoomed 300% from the
   centre, so its dots are coarse too.
+
+  It scrolls slowly forever, right to left (one tile per 1200s) and
+  downwards (one tile per 5000s), on screen: the photo tiles in both
+  directions, one tile = the face width x the photo's height at that
+  width (--tile-h). The tiled layers are twice the face width, and cover
+  the visible middle third of the box plus two tile heights, so they can
+  slide one tile each way and loop seamlessly. Transform and translate
+  only, so the halftone filters aren't redrawn every frame. The backdrop
+  is upside down, so moving right/up in its own coordinates moves
+  left/down on screen.
 */
 .lofi.lofi--bg {
+  --photo-pos: 0 50%;
+  /* Tile: face width x --tile-h. cube.js sets --tile-h (~ the photo's
+     height at that width) and --dot (~7px) so a whole number of halftone
+     dots fits each way; otherwise the dots would jump when a loop wraps.
+     The fallback is the plain photo height. */
+  --tile-h: calc(100vw * 769 / 960);
+  --photo-size: 50% var(--tile-h);
+  --photo-repeat: repeat;
   transform: rotate(180deg) scale(3);
   transform-origin: center;
 }
 
+.lofi--bg > :is(.lofi__duo, .lofi__halftone) {
+  right: -100%; /* twice the face width */
+  top: calc(100% / 3 - var(--tile-h));
+  bottom: auto;
+  height: calc(100% / 3 + 2 * var(--tile-h));
+  animation:
+    lofi-bg-scroll 1200s linear infinite,
+    lofi-bg-scroll-down 5000s linear infinite;
+}
+
+@keyframes lofi-bg-scroll-down {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 calc(-1 * var(--tile-h));
+  }
+}
+
 .lofi--bg .lofi__halftone {
-  animation: none;
   opacity: 0.85;
+}
+
+@keyframes lofi-bg-scroll {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.motion-reduced .lofi--bg > :is(.lofi__duo, .lofi__halftone) {
+  animation: none;
 }
 
 /*
@@ -514,32 +683,68 @@ body {
 /* Face 5: start mostly halftone (85%), ease down to 5% (nearly all
    duotone), and back; 24s per cycle (12s each way). */
 @keyframes lofi-crossfade {
-  from { opacity: 0.85; }
-  to { opacity: 0.05; }
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0.05;
+  }
 }
 
 @keyframes lofi-grain {
-  0% { transform: translate(0, 0); }
-  20% { transform: translate(-43px, 31px); }
-  40% { transform: translate(37px, -58px); }
-  60% { transform: translate(-71px, -19px); }
-  80% { transform: translate(52px, 47px); }
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-43px, 31px);
+  }
+  40% {
+    transform: translate(37px, -58px);
+  }
+  60% {
+    transform: translate(-71px, -19px);
+  }
+  80% {
+    transform: translate(52px, 47px);
+  }
 }
 
 /* Four dips per cycle. Each step is 0.5% of the cycle (~50-70ms at
    10.3-13.8s), so the dips stay brief. The last is the strongest (20%). */
 @keyframes lofi-flicker {
-  0% { opacity: 0; }
-  8% { opacity: 0.05; }
-  8.5% { opacity: 0; }
-  31% { opacity: 0.085; }
-  31.5% { opacity: 0.03; }
-  32% { opacity: 0; }
-  57% { opacity: 0.055; }
-  57.5% { opacity: 0; }
-  79% { opacity: 0.035; }
-  79.5% { opacity: 0.2; }
-  80% { opacity: 0; }
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.05;
+  }
+  8.5% {
+    opacity: 0;
+  }
+  31% {
+    opacity: 0.085;
+  }
+  31.5% {
+    opacity: 0.03;
+  }
+  32% {
+    opacity: 0;
+  }
+  57% {
+    opacity: 0.055;
+  }
+  57.5% {
+    opacity: 0;
+  }
+  79% {
+    opacity: 0.035;
+  }
+  79.5% {
+    opacity: 0.2;
+  }
+  80% {
+    opacity: 0;
+  }
 }
 
 /* Reduced motion (.motion-reduced, set by cube.js from the OS setting or
@@ -590,8 +795,12 @@ body {
 }
 
 @keyframes face-pan {
-  from { transform: translateX(0); }
-  to { transform: translateX(var(--pan)); }
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--pan));
+  }
 }
 
 /*
@@ -625,15 +834,18 @@ body {
    the centre gently, speeding up into the edge. (Played in reverse on the
    way back, which mirrors it the same way.) */
 @keyframes face5-zoom-pan {
-  0% { /* right edge, close */
+  0% {
+    /* right edge, close */
     transform: translateX(-160vw) scale(1);
     animation-timing-function: cubic-bezier(0.25, 0.6, 0.3, 1);
   }
-  50% { /* centred, 158vw wide */
+  50% {
+    /* centred, 158vw wide */
     transform: translateX(-29vw) scale(0.6077);
     animation-timing-function: cubic-bezier(0.7, 0, 0.75, 0.4);
   }
-  100% { /* left edge, close */
+  100% {
+    /* left edge, close */
     transform: translateX(0) scale(1);
   }
 }
@@ -653,7 +865,8 @@ body {
 /* Starfield on faces 1, 3 and 6; rotating Grünbaum star on face 1 only.
    The hue-rotation layer stays on every face. */
 .cube__face:is([data-face="2"], [data-face="4"], [data-face="5"]) .space__container,
-.cube__face:is([data-face="2"], [data-face="3"], [data-face="4"], [data-face="5"], [data-face="6"]) .grumbaum__img--wrapper {
+.cube__face:is([data-face="2"], [data-face="3"], [data-face="4"], [data-face="5"], [data-face="6"])
+  .grumbaum__img--wrapper {
   display: none;
 }
 
@@ -664,8 +877,7 @@ body {
 .cube-scene .links a {
   --link-invert: 0.9;
   --link-halo: 0, 0, 0;
-  filter: invert(var(--link-invert))
-    drop-shadow(0 0 1px rgba(var(--link-halo), 0.9))
+  filter: invert(var(--link-invert)) drop-shadow(0 0 1px rgba(var(--link-halo), 0.9))
     drop-shadow(0 0 5px rgba(var(--link-halo), 0.8));
 }
 
@@ -715,85 +927,95 @@ body {
   pointer-events: none;
 }
 
-/* Each face's hue cycle starts from its own offset, 60deg apart, so faces
-   keep distinct colours from each other throughout the animation. */
-.cube__face[data-face="1"] { --hue-offset: 0deg; }
-.cube__face[data-face="2"] { --hue-offset: 60deg; }
-.cube__face[data-face="3"] { --hue-offset: 120deg; }
-.cube__face[data-face="4"] { --hue-offset: 180deg; }
-.cube__face[data-face="5"] { --hue-offset: 240deg; }
-/* Face 6 starts from blue (130deg on the base green, as face 4) and sweeps
-   the full wheel. It isn't pinned to the shared hue clock (cube.js), so it
-   starts from blue each time it comes into view. */
-.cube__face[data-face="6"] { --hue-offset: 130deg; }
-
-.cube__face .huerotate {
-  animation-name: rotatehue-offset;
-}
-
-/* Face 4 (Dozen): start from blue and swing the short way round through
-   cyan and green to a green-yellow peak, never reaching yellow. Angles are
-   for the base `green` layer: 130deg -> hue ~240 (blue), -30deg -> hue ~90
-   (chartreuse); yellow would be at about -50deg. (Keyframe name kept from
-   when the poster was face 5.) */
-.cube__face[data-face="4"] .huerotate {
-  animation-name: rotatehue-face5;
-}
-
-@keyframes rotatehue-face5 {
-  0% {
-    filter: hue-rotate(130deg);
-  }
-
-  50% {
-    filter: hue-rotate(-30deg);
-  }
-
-  to {
-    filter: hue-rotate(130deg);
-  }
-}
-
-/* Same as rotatehue in animations.css, shifted by --hue-offset. */
-@keyframes rotatehue-offset {
-  0% {
-    filter: hue-rotate(var(--hue-offset, 0deg));
-  }
-
-  50% {
-    filter: hue-rotate(calc(var(--hue-offset, 0deg) + 359deg));
-  }
-
-  to {
-    filter: hue-rotate(var(--hue-offset, 0deg));
-  }
-}
-
 /* Social links hidden with cube.html?nologo=1 (sets .hide-links). */
 .hide-links .cube-scene .links {
   display: none;
 }
 
-/* Face number badges: hidden unless cube.html?faceid=1 (sets .show-faceid). */
-.cube__debug {
-  display: none;
+/*
+  Auto-rotate play/pause button, top right of every face (cube.js wires
+  it). Playing (.auto-on on <html>): a pause icon inside a two-colour ring
+  that fills clockwise from 12 o'clock over the current wait
+  (--autoplay-p, 0-360deg). Paused: a play icon, no ring.
+*/
+.autoplay {
+  --autoplay-p: 0deg;
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 10;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
 }
 
-.show-faceid .cube__debug {
+.autoplay__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  display: none;
+  background: conic-gradient(#3dff6e var(--autoplay-p), rgba(255, 255, 255, 0.22) 0);
+  /* Keep only a 3px ring. */
+  mask-image: radial-gradient(closest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
+
+.auto-on .autoplay__ring {
   display: block;
 }
 
+/* Play: a triangle. */
+.autoplay__icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 16px;
+  translate: -35% -50%;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* Pause: two bars. */
+.auto-on .autoplay__icon {
+  width: 12px;
+  height: 14px;
+  translate: -50% -50%;
+  clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0);
+}
+
+/* Text for screen readers only. */
+.autoplay__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.autoplay:focus-visible {
+  outline: 2px solid #3dff6e;
+  outline-offset: 2px;
+}
+
+/* Face number badges: hidden unless ?faceid=1 (sets .show-faceid). */
 .cube__debug {
+  display: none;
   position: absolute;
   top: 1rem;
   left: 1rem;
   z-index: 10;
   padding: 0.25em 0.5em;
-  font: bold 2rem/1 monospace;
+  font: bold 2rem / 1 monospace;
   color: #0f0;
   background: rgba(0, 0, 0, 0.6);
   border: 2px solid #0f0;
   pointer-events: none;
+}
+
+.show-faceid .cube__debug {
+  display: block;
 }
 
 .cube-scene img {

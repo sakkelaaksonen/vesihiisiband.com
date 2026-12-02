@@ -1,0 +1,18 @@
+# Sevalla response headers (https://docs.sevalla.com/static-sites/headers).
+# Read on every deploy; changes apply from the next deployment.
+#
+# Sevalla's defaults: HTML gets max-age=0 (browsers recheck every load),
+# everything else max-age=30 days. That long browser cache kept old CSS/JS
+# after releases. no-cache makes browsers recheck CSS and JS on each load;
+# Sevalla sends ETags, so unchanged files come back as a small
+# 304 Not Modified and aren't downloaded again.
+#
+# Images keep the 30-day default: give a replaced image a new filename.
+# Don't add overlapping rules for the same header (e.g. a /* Cache-Control):
+# Sevalla would join the values ("no-cache, public, ...").
+
+/*.css
+  Cache-Control: no-cache
+
+/*.js
+  Cache-Control: no-cache
