@@ -75,6 +75,22 @@
     '<div class="lofi__halftone"><div class="lofi__dots"></div></div>';
   faces[4].prepend(lofi);
 
+  // Flicker (cube.css .lofi__flicker): give every cycle on every face its
+  // own random length, 1.30-1.75x the 7.9s base (10.3-13.8s, ~12s on
+  // average: 4 dips, so ~3s between dips), so faces don't flicker in step
+  // and the rhythm doesn't repeat.
+  const FLICKER_BASE_S = 7.9;
+  const flickerLength = () => `${(FLICKER_BASE_S * (1.3 + Math.random() * 0.45)).toFixed(2)}s`;
+  for (const el of cube.querySelectorAll('.lofi__flicker')) {
+    el.style.animationDuration = flickerLength();
+    el.addEventListener('animationiteration', () => {
+      el.style.animationDuration = flickerLength();
+      // Start the new cycle from its beginning at the new length (changing
+      // the length alone would jump to wherever the old time lands in it).
+      for (const anim of el.getAnimations()) anim.currentTime = 0;
+    });
+  }
+
   // Die orientation. 1, 2 and 3 meet at a corner, as on a real die.
   let front = 1;
   let top = 2;
