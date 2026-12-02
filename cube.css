@@ -77,8 +77,11 @@ body {
   Belt faces (around the 1-6 axis), with 1 on top, left to right:
   5 (Dozen poster), 3 (Thundra), 2 (toad slime), 4 (band portrait).
 
-  Face 2: the toad-slime artwork (square, with the Vesihiisi logo in its
-  centre, so the separate greensun logo is left off).
+  Faces 2 and 6: a sharp main picture inside a blurred toad-slime ring.
+  Face 2's main picture is the toad-slime artwork itself (square, with the
+  Vesihiisi logo in its centre, so the separate greensun logo is left
+  off); face 6's is the hiisigrid sphere (below), and face 6 also keeps
+  its starfield and its own hue tint.
   - ::after: the sharp image, a square 125% of the screen's shorter side
     (so the whole logo shows, with room to drift), edges faded out. It
     drifts slowly in a circle, 3 min per loop, within a 20% range (+-10%
@@ -91,12 +94,12 @@ body {
   at rest the face has no transform to create one), so they sit under
   the hue tint and everything else.
 */
-.cube-scene .cube__face[data-face="2"] {
+.cube-scene .cube__face:is([data-face="2"], [data-face="6"]) {
   background-image: none;
   isolation: isolate;
 }
 
-.cube__face[data-face="2"]::before {
+.cube__face:is([data-face="2"], [data-face="6"])::before {
   content: "";
   position: absolute;
   inset: -10%; /* blur would otherwise fade at the edges */
@@ -107,7 +110,7 @@ body {
   filter: blur(6px) brightness(0.55);
 }
 
-.cube__face[data-face="2"]::after {
+.cube__face:is([data-face="2"], [data-face="6"])::after {
   --size: min(125vh, 125vw);
   content: "";
   position: absolute;
@@ -144,29 +147,164 @@ body {
   100% { translate: 10% 0%; }
 }
 
-/* Reduced motion: no drift; hold centred. */
-@media (prefers-reduced-motion: reduce) {
-  html:not(.motion-full) .cube__face[data-face="2"]::after {
-    animation: none;
-  }
+/* Face 6: the hiisigrid sphere as the main picture, under a blurred ring
+   (.bgroam, below). z-index -2 puts the sphere beneath the ring, so when
+   the ring's clear zone closes the blur really covers it (the ring is 80%
+   opaque, so it still glimmers through); it stays above the starfield
+   (same z-index, later in the face). Screen blend drops the sphere's black
+   surround. Contain: the picture is tall (1511x2015), so cover would crop
+   the sphere. */
+.cube__face[data-face="6"]::after {
+  --size: min(100vh, 100vw); /* zoomed back from face 2's 125% */
+  z-index: -2;
+  background-image: url("./img/hiisigrid.jpg");
+  background-size: contain;
+  mix-blend-mode: screen;
+}
+
+/* Face 6: the starfield goes behind the blurred ring, which is 80% opaque,
+   so the stars only glimmer faintly through the blur. */
+.cube__face[data-face="6"] .space__container {
+  z-index: -2;
+}
+
+/* Face 6's sphere stays in one place (no drift). */
+.cube__face[data-face="6"]::after {
+  animation: none;
+}
+
+/* Face 6's clear zone: its radius, and where its soft edge reaches full
+   mist (as a multiple of the radius). Registered so they can be animated. */
+@property --clear-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 37vmin;
+}
+
+@property --clear-fade {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 2;
 }
 
 /*
-  Face 4: band portrait with a lofi treatment, no logo. cube.js adds the
+  Face 6's blur ring is two layers (cube.js adds them), instead of face 2's
+  single ::before, so the picture can roam without moving the clear zone:
+  - .bgroam: fixed and centred; holds the pulsing clear zone (mask) and
+    the mist's pulsing opacity.
+  - .bgroam__img: the blurred black-and-white Arctic Moss artwork. It
+    roams and zooms by transform only, so the blur isn't recalculated
+    every frame: from 300% at the top left, via the top right (240%) and
+    bottom left (170%), to 120% centred; 60s, then back.
+*/
+.cube__face[data-face="6"]::before {
+  content: none;
+}
+
+.bgroam {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  opacity: 0.8; /* animated by face6-clear-pulse; this is the still value */
+  /* Clear centre of radius --clear-r, with a wide soft edge reaching full
+     mist at --clear-fade times that. All pulse together, 20s per cycle
+     (see face6-clear-pulse), so the mist rolls in and draws back. */
+  mask-image: radial-gradient(
+    circle at center,
+    transparent var(--clear-r),
+    #000 calc(var(--clear-r) * var(--clear-fade))
+  );
+  animation: face6-clear-pulse 20s linear infinite;
+}
+
+.bgroam__img {
+  position: absolute;
+  inset: 0;
+  /* Covers the face in landscape and portrait alike. */
+  background: url("./img/moss-bw.jpeg") center / cover no-repeat;
+  /* 10% dimmer than face 2's blur (0.55). */
+  filter: blur(6px) brightness(0.5);
+  transform-origin: 0 0;
+  animation: face6-bg-roam 60s ease-in-out infinite alternate both;
+}
+
+/* Close (0-9.9s), hold closed for 0.2s (9.9-10.1s), open (10.1-20s); both
+   moves ease in and out. Closing, the soft edge widens (1.4x -> 2.2x the
+   radius) while its solid outer edge still moves inward, and the mist
+   thickens (45% -> 95% opacity), so it rolls in and covers more; opening,
+   it thins and draws back. */
+@keyframes face6-clear-pulse {
+  0% {
+    --clear-r: 55.5vmin;
+    --clear-fade: 1.4;
+    opacity: 0.45;
+    animation-timing-function: ease-in-out;
+  }
+  /* 30vmin: 30vh on landscape screens; on portrait ones 30vh would be
+     larger than the open size, so use the shorter side there too. */
+  49.5% {
+    --clear-r: 30vmin;
+    --clear-fade: 2.2;
+    opacity: 0.95;
+    animation-timing-function: linear;
+  }
+  50.5% {
+    --clear-r: 30vmin;
+    --clear-fade: 2.2;
+    opacity: 0.95;
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    --clear-r: 55.5vmin;
+    --clear-fade: 1.4;
+    opacity: 0.45;
+  }
+}
+
+/* Scaled from the top-left corner; translate % is of the face size, and
+   always between -(scale - 1) * 100% and 0 so the picture covers the face. */
+@keyframes face6-bg-roam {
+  0% { transform: translate(0, 0) scale(3); } /* top left */
+  33% { transform: translate(-140%, 0) scale(2.4); } /* top right */
+  66% { transform: translate(0, -70%) scale(1.7); } /* bottom left */
+  100% { transform: translate(-10%, -10%) scale(1.2); } /* centred */
+}
+
+.motion-reduced .bgroam {
+  animation: none;
+}
+
+.motion-reduced .bgroam__img {
+  animation: none;
+  transform: translate(-10%, -10%) scale(1.2);
+}
+
+/* Reduced motion (.motion-reduced): no drift; hold centred. */
+.motion-reduced .cube__face:is([data-face="2"], [data-face="6"])::after {
+  animation: none;
+}
+
+/*
+  Face 5: band portrait with a lofi treatment, no logo. cube.js adds the
   .lofi layers. The photo alternates between a duotone and a halftone
   rendering (slow crossfade). The grain, flicker and vignette over it are
   shared by every face (.lofi-fx, below). The duotone colours replace the
   hue tint on this face.
 
-  Fills the face in landscape, anchored above centre to keep the faces in
-  view; in portrait the .lofi box takes the photo's own aspect ratio and
-  is shown whole across the width on black.
+  The halftone backdrop (.lofi--bg, below) always shows above and below
+  the photo:
+  - screens narrower than the photo (~1.25:1, e.g. phones in portrait):
+    the photo box takes the photo's own aspect ratio, full width, centred.
+  - wider screens, where it could fill the screen: it fills it (cover,
+    anchored above centre), with the top and bottom 5% cut off with a
+    clean edge, so the sides stay full.
 */
-.cube-scene .cube__face[data-face="4"] {
+.cube-scene .cube__face[data-face="5"] {
   background-image: none;
 }
 
-.cube__face[data-face="4"] .huerotate {
+.cube__face[data-face="5"] .huerotate {
   display: none;
 }
 
@@ -180,12 +318,22 @@ body {
   overflow: hidden;
 }
 
-@media (orientation: portrait) {
-  .lofi {
-    inset: auto 0;
-    top: 50%;
-    transform: translateY(-50%);
-    aspect-ratio: 960 / 769; /* photo size */
+.lofi:not(.lofi--bg) {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  aspect-ratio: 960 / 769; /* photo size */
+  transform: translate(-50%, -50%);
+}
+
+@media (min-aspect-ratio: 960 / 769) {
+  .lofi:not(.lofi--bg) {
+    inset: 0;
+    width: auto;
+    aspect-ratio: auto;
+    transform: none;
+    clip-path: inset(5% 0); /* clean edge: top and bottom 5% cut off */
   }
 }
 
@@ -241,14 +389,32 @@ body {
   mix-blend-mode: multiply;
 }
 
-/* Face 4 in portrait: soften the photo's edges into the black around it. */
-@media (orientation: portrait) {
-  .lofi::after {
+/* Face 5 on screens narrower than the photo: soften the photo box's edges
+   into the backdrop. (Wider screens get a clean top/bottom cut instead,
+   and the sides stay full.) */
+@media (max-aspect-ratio: 960 / 769) {
+  .lofi:not(.lofi--bg)::after {
     content: "";
     position: absolute;
     inset: 0;
     background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.75) 100%);
   }
+}
+
+/*
+  Face 5's backdrop (.lofi--bg, added by cube.js before the photo): fills
+  the face around the photo box. Same duotone + halftone treatment, but
+  static at 85% halftone, turned upside down and zoomed 300% from the
+  centre, so its dots are coarse too.
+*/
+.lofi.lofi--bg {
+  transform: rotate(180deg) scale(3);
+  transform-origin: center;
+}
+
+.lofi--bg .lofi__halftone {
+  animation: none;
+  opacity: 0.85;
 }
 
 /*
@@ -276,7 +442,7 @@ body {
 /* Film grain: tiled SVG noise, jumped around a few times a second.
    Dark grain: the noise is remapped to light greys (roughly 0.65-1) and
    multiplied, so it only ever darkens and never bleaches a face's tone.
-   Tint it per face with a filter (face 5: red). */
+   Tint it per face with a filter (face 4, the Dozen poster: red). */
 .lofi-fx > .lofi__grain {
   inset: -50%;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.8 0 0 0 .45 .8 0 0 0 .45 .8 0 0 0 .45 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -285,22 +451,25 @@ body {
   animation: lofi-grain 0.5s steps(1, end) infinite;
 }
 
-.cube__face[data-face="5"] .lofi__grain {
+.cube__face[data-face="4"] .lofi__grain {
   filter: sepia(1) saturate(5) hue-rotate(-35deg);
 }
 
-/* Projector flicker: brief, irregular dips in brightness. */
+/* Projector flicker: brief, irregular dips in brightness. The 7.9s here is
+   only the base; cube.js gives every cycle on every face its own random
+   length of 1.30-1.75x that (10.3-13.8s; 4 dips, so ~3s apart on average),
+   so faces don't flicker in step and the rhythm doesn't repeat. */
 .lofi__flicker {
   background: #000;
   opacity: 0;
-  animation: lofi-flicker 7s steps(1, end) infinite;
+  animation: lofi-flicker 7.9s steps(1, end) infinite;
 }
 
 .lofi__vignette {
   background: radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.7) 100%);
 }
 
-/* Face 4: start mostly halftone (85%), ease down to 5% (nearly all
+/* Face 5: start mostly halftone (85%), ease down to 5% (nearly all
    duotone), and back; 24s per cycle (12s each way). */
 @keyframes lofi-crossfade {
   from { opacity: 0.85; }
@@ -315,44 +484,58 @@ body {
   80% { transform: translate(52px, 47px); }
 }
 
+/* Four dips per cycle. Each step is 0.5% of the cycle (~50-70ms at
+   10.3-13.8s), so the dips stay brief. The last is the strongest (20%). */
 @keyframes lofi-flicker {
   0% { opacity: 0; }
-  8% { opacity: 0.07; }
-  9% { opacity: 0; }
-  31% { opacity: 0.12; }
-  32% { opacity: 0.04; }
-  33% { opacity: 0; }
-  57% { opacity: 0.08; }
-  58% { opacity: 0; }
-  79% { opacity: 0.05; }
-  80% { opacity: 0.13; }
-  81% { opacity: 0; }
+  8% { opacity: 0.05; }
+  8.5% { opacity: 0; }
+  31% { opacity: 0.085; }
+  31.5% { opacity: 0.03; }
+  32% { opacity: 0; }
+  57% { opacity: 0.055; }
+  57.5% { opacity: 0; }
+  79% { opacity: 0.035; }
+  79.5% { opacity: 0.2; }
+  80% { opacity: 0; }
 }
 
-/* Reduced motion: still grain, no flicker (the slow crossfade stays).
-   cube.html?motion=full sets .motion-full to override. */
-@media (prefers-reduced-motion: reduce) {
-  html:not(.motion-full) :is(.lofi__grain, .lofi__flicker) {
-    animation: none;
-  }
+/* Reduced motion (.motion-reduced, set by cube.js from the OS setting or
+   ?reduced=0/1): still grain, no flicker (the slow
+   crossfade stays). */
+.motion-reduced :is(.lofi__grain, .lofi__flicker) {
+  animation: none;
 }
 
 /*
-  Face 3: the Thundra artwork (it has its own band logo), with the
-  starfield. Drawn on a ::before layer sized like background-size: cover.
-  When it's wider than the screen (most screens; the image is ~2:1) it
-  pans gently from the left edge to the right and back, 2 min per cycle
-  (60s each way); when it fits, the pan distance is zero. Always starts at
-  the left edge: the animation restarts whenever the face comes into view.
-  Animating transform keeps it off the main thread.
+  Faces 3 and 4: panning pictures. Face 3 is the Thundra artwork (it has
+  its own band logo), with the starfield; face 4 is the Dozen poster, no
+  logo. Each is drawn on a ::before layer sized like background-size:
+  cover. When the picture is wider than the screen it pans gently from the
+  left edge to the right and back, 2 min per cycle (60s each way); when it
+  fits, the pan distance is zero and it stays still (face 4's ~1.4:1 poster
+  fits most landscape screens, so it pans on narrow / portrait ones).
+  Always starts at the left edge: the animation restarts whenever the face
+  comes into view. Animating transform keeps it off the main thread.
+  Per face: --pan-img (picture) and --pan-ratio (its width / height).
 */
-.cube-scene .cube__face[data-face="3"] {
+.cube-scene .cube__face:is([data-face="3"], [data-face="4"]) {
   background-image: none;
 }
 
-.cube__face[data-face="3"]::before {
-  --w: max(100vw, calc(100dvh * 2048 / 1026)); /* cover width */
-  --h: max(100dvh, calc(100vw * 1026 / 2048)); /* cover height */
+.cube__face[data-face="3"] {
+  --pan-img: url("./img/thundra-logo.jpg");
+  --pan-ratio: calc(2048 / 1026);
+}
+
+.cube__face[data-face="4"] {
+  --pan-img: url("./img/dozen-red.jpg");
+  --pan-ratio: calc(2048 / 1462);
+}
+
+.cube__face:is([data-face="3"], [data-face="4"])::before {
+  --w: max(100vw, calc(100dvh * var(--pan-ratio))); /* cover width */
+  --h: max(100dvh, calc(100vw / var(--pan-ratio))); /* cover height */
   --pan: calc(100vw - var(--w)); /* <= 0: how far it can move left */
   content: "";
   position: absolute;
@@ -360,50 +543,75 @@ body {
   top: calc((100dvh - var(--h)) / 2); /* centred if taller than screen */
   width: var(--w);
   height: var(--h);
-  background: url("./img/thundra-logo.jpg") center / 100% 100% no-repeat;
-  animation: face3-pan 60s ease-in-out 0s infinite alternate both;
+  background: var(--pan-img) center / 100% 100% no-repeat;
+  animation: face-pan 60s ease-in-out 0s infinite alternate both;
 }
 
-@keyframes face3-pan {
+@keyframes face-pan {
   from { transform: translateX(0); }
   to { transform: translateX(var(--pan)); }
 }
 
-/* Reduced motion: no pan; hold at the left edge. */
-@media (prefers-reduced-motion: reduce) {
-  html:not(.motion-full) .cube__face[data-face="3"]::before {
-    animation: none;
+/*
+  Face 4 (Dozen) in portrait (phones): a zoom-and-pan journey instead of the plain
+  pan, 45s one way, then back in reverse. Each half accelerates away from
+  the edge and eases into the centre (and mirrored on the way out), so it
+  lingers on the centre view and turns briskly at the edges:
+    start  - close in (poster ~86% of the screen height), at its right edge
+    middle - zoomed out so the whole DOZEN lettering (~57% of the poster's
+             width) fits the screen with a margin, centred
+    end    - close in again, at its left edge
+  Sizes are in vw so the zoom is a fixed scale: drawn 260vw wide, shown at
+  158vw in the middle (scale 158/260). Anchored to the top (transform
+  origin top left), with the poster's own bottom red continuing below.
+*/
+@media (orientation: portrait) {
+  .cube-scene .cube__face[data-face="4"] {
+    background-color: #c13737; /* the poster's bottom edge colour */
+  }
+
+  .cube__face[data-face="4"]::before {
+    top: 0;
+    width: 260vw;
+    height: calc(260vw / var(--pan-ratio));
+    transform-origin: 0 0;
+    animation: face5-zoom-pan 45s linear 0s infinite alternate both;
   }
 }
 
-/* Face 6: the hiisigrid sphere instead of the logo, with the starfield and
-   rotating star over it. Its black surround blends into the face colour. */
-.cube__face[data-face="6"] {
-  background-image: url("./img/hiisigrid.jpg");
+/* Per-segment easing: out of an edge fast, easing into the centre; out of
+   the centre gently, speeding up into the edge. (Played in reverse on the
+   way back, which mirrors it the same way.) */
+@keyframes face5-zoom-pan {
+  0% { /* right edge, close */
+    transform: translateX(-160vw) scale(1);
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.3, 1);
+  }
+  50% { /* centred, 158vw wide */
+    transform: translateX(-29vw) scale(0.6077);
+    animation-timing-function: cubic-bezier(0.7, 0, 0.75, 0.4);
+  }
+  100% { /* left edge, close */
+    transform: translateX(0) scale(1);
+  }
 }
 
-/* Face 5: the Dozen poster, no logo. Fills the face in landscape; in
-   portrait it's shown whole across the width (cover would crop the
-   lettering), extended with its own top/bottom colours. Extra .cube-scene
-   specificity beats the belt rules, including the wide-screen one. */
-.cube-scene .cube__face[data-face="5"] {
-  background-image:
-    url("./img/dozen-red.jpg"),
-    linear-gradient(#250b0c 0 50%, #c13737 50%);
-  background-size: cover, auto;
-  background-position: center, center;
+/* Reduced motion (.motion-reduced): no pan; hold at the left edge
+   (face 4 in portrait: the zoomed-out middle view, where the text fits). */
+.motion-reduced .cube__face:is([data-face="3"], [data-face="4"])::before {
+  animation: none;
 }
 
 @media (orientation: portrait) {
-  .cube-scene .cube__face[data-face="5"] {
-    background-size: contain, auto;
+  .motion-reduced .cube__face[data-face="4"]::before {
+    transform: translateX(-29vw) scale(0.6077);
   }
 }
 
-/* Starfield on faces 1, 3 and 6; rotating Grünbaum star on 1 and 6 only.
+/* Starfield on faces 1, 3 and 6; rotating Grünbaum star on face 1 only.
    The hue-rotation layer stays on every face. */
 .cube__face:is([data-face="2"], [data-face="4"], [data-face="5"]) .space__container,
-.cube__face:is([data-face="2"], [data-face="3"], [data-face="4"], [data-face="5"]) .grumbaum__img--wrapper {
+.cube__face:is([data-face="2"], [data-face="3"], [data-face="4"], [data-face="5"], [data-face="6"]) .grumbaum__img--wrapper {
   display: none;
 }
 
@@ -472,28 +680,21 @@ body {
 .cube__face[data-face="3"] { --hue-offset: 120deg; }
 .cube__face[data-face="4"] { --hue-offset: 180deg; }
 .cube__face[data-face="5"] { --hue-offset: 240deg; }
-/* Face 6 starts from blue (130deg on the base green, as face 5) and sweeps
+/* Face 6 starts from blue (130deg on the base green, as face 4) and sweeps
    the full wheel. It isn't pinned to the shared hue clock (cube.js), so it
    starts from blue each time it comes into view. */
 .cube__face[data-face="6"] { --hue-offset: 130deg; }
-
-/* Face 6's star runs the slow zoom cycle at every screen size, starting
-   from its largest point (36% of the 150s cycle: scale 1.8) and shrinking
-   from there. Restarts each time the face comes into view. */
-.cube__face[data-face="6"] .grumbaum--zoomer {
-  transform-origin: center center;
-  animation: grumbaumzoominout 150s -54s infinite;
-}
 
 .cube__face .huerotate {
   animation-name: rotatehue-offset;
 }
 
-/* Face 5: start from blue and swing the short way round through cyan and
-   green to a green-yellow peak, never reaching yellow. Angles are for the
-   base `green` layer: 130deg -> hue ~240 (blue), -30deg -> hue ~90
-   (chartreuse); yellow would be at about -50deg. */
-.cube__face[data-face="5"] .huerotate {
+/* Face 4 (Dozen): start from blue and swing the short way round through
+   cyan and green to a green-yellow peak, never reaching yellow. Angles are
+   for the base `green` layer: 130deg -> hue ~240 (blue), -30deg -> hue ~90
+   (chartreuse); yellow would be at about -50deg. (Keyframe name kept from
+   when the poster was face 5.) */
+.cube__face[data-face="4"] .huerotate {
   animation-name: rotatehue-face5;
 }
 
