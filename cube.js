@@ -42,15 +42,23 @@
   // .motion-reduced in cube.css) no pan, drift, grain or flicker.
   const reducedParam = params.get('reduced');
   const reduced =
-    reducedParam === '1' ? true
-    : reducedParam === '0' ? false
-    : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    reducedParam === '1'
+      ? true
+      : reducedParam === '0'
+        ? false
+        : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fullMotion = () => !reduced;
   if (reduced) document.documentElement.classList.add('motion-reduced');
   // ?faceid=1 shows the face number badges (debugging).
   if (params.get('faceid') === '1') document.documentElement.classList.add('show-faceid');
   // ?nologo=1 hides the social links on every face.
   if (params.get('nologo') === '1') document.documentElement.classList.add('hide-links');
+  // Auto-rotate: ?auto=1 on, ?auto=0 off; by default on unless reduced
+  // motion. The play/pause button switches it by reloading with the other
+  // value, so no timer state survives a switch.
+  const autoParam = params.get('auto');
+  const autoOn = autoParam === '1' ? true : autoParam === '0' ? false : !reduced;
+  document.documentElement.classList.toggle('auto-on', autoOn);
   const FLICK_MS = 150; // how far ahead velocity projects the release angle
 
   const opposite = (n) => 7 - n;
@@ -83,6 +91,21 @@
   lofiBg.setAttribute('aria-hidden', 'true');
   lofiBg.innerHTML = lofi.innerHTML;
   faces[5].prepend(lofiBg);
+
+  // The backdrop scrolls by one photo tile and loops. For the loop to be
+  // seamless, the halftone dot grid must repeat with the tile: pick a dot
+  // size near 7px that fits a whole number of times across the tile width
+  // (the face width), and round the tile height to a whole number of dots
+  // (a <1% stretch of the photo).
+  function sizeBackdropTiles() {
+    const w = window.innerWidth; // faces are the size of the viewport
+    const dot = w / Math.max(1, Math.round(w / 7));
+    const tileH = Math.max(1, Math.round((w * 769) / 960 / dot)) * dot;
+    lofiBg.style.setProperty('--dot', `${dot}px`);
+    lofiBg.style.setProperty('--tile-h', `${tileH}px`);
+  }
+  sizeBackdropTiles();
+  window.addEventListener('resize', sizeBackdropTiles);
 
   // Face 6's roaming blur ring (styled in cube.css .bgroam).
   const bgroam = document.createElement('div');
@@ -336,7 +359,12 @@
 
   // --- URL hash: #1..#6 tracks the front face ---
 
-  const MOVES = [['y', 1], ['y', -1], ['x', -1], ['x', 1]];
+  const MOVES = [
+    ['y', 1],
+    ['y', -1],
+    ['x', -1],
+    ['x', 1],
+  ];
   let targetFace = null; // face being rotated to after a hash change
 
   const faceFromHash = () => {
@@ -396,7 +424,7 @@
   // Every 20-120s, turn up / down / not at all, plus left / right / not
   // at all (a diagonal is two quarter turns in a row). Neither: stay on
   // this face and pick a new time. A face change by the user resets the
-  // wait to 30s. Off with reduced motion (OS setting or ?reduced=1).
+  // wait to 30s. On/off via ?auto (see autoOn) and the play/pause button.
 
   const AUTO_MIN_MS = 20000;
   const AUTO_MAX_MS = 120000;
@@ -411,9 +439,15 @@
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   const randomAutoDelay = () => AUTO_MIN_MS + Math.random() * (AUTO_MAX_MS - AUTO_MIN_MS);
 
+  // Current wait, for the play button's progress ring.
+  let autoStart = 0;
+  let autoWait = 0; // 0 while turning: the ring shows full
+
   function scheduleAuto(ms) {
     clearTimeout(autoTimer);
-    if (!fullMotion()) return;
+    if (!autoOn) return;
+    autoStart = performance.now();
+    autoWait = ms;
     autoTimer = setTimeout(autoTick, ms);
   }
 
@@ -426,7 +460,38 @@
     autoMoves = [pick(VERTICAL), pick(HORIZONTAL)].filter(Boolean);
     if (autoMoves.length === 0) return scheduleAuto(randomAutoDelay());
     autoActive = true;
+    autoWait = 0;
     rotate(...autoMoves.shift());
+  }
+
+  // --- Play/pause button (cube.css .autoplay), one on every face ---
+  // Clicking reloads with ?auto flipped, keeping the current face (hash)
+  // and the other query flags. While playing, a ring fills clockwise over
+  // the current wait.
+  const autoButtons = cube.querySelectorAll('.autoplay');
+  const autoSwitchUrl = () => {
+    const url = new URL(location.href);
+    url.searchParams.set('auto', autoOn ? '0' : '1');
+    return url.href;
+  };
+  for (const btn of autoButtons) {
+    btn.querySelector('.autoplay__label').textContent = autoOn
+      ? 'Pause auto-rotation'
+      : 'Play auto-rotation';
+    btn.href = autoSwitchUrl();
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      location.assign(autoSwitchUrl()); // current face, fresh timer
+    });
+  }
+  if (autoOn) {
+    const ring = (now) => {
+      const p = autoWait ? Math.min(1, (now - autoStart) / autoWait) : 1;
+      const deg = `${(p * 360).toFixed(1)}deg`;
+      for (const btn of autoButtons) btn.style.setProperty('--autoplay-p', deg);
+      requestAnimationFrame(ring);
+    };
+    requestAnimationFrame(ring);
   }
 
   // Called from snapTo's finish while an auto sequence runs.
@@ -467,10 +532,7 @@
       layoutRing(drag.axis);
     }
 
-    const raw =
-      drag.axis === 'y'
-        ? (dx / window.innerWidth) * 90
-        : (-dy / window.innerHeight) * 90;
+    const raw = drag.axis === 'y' ? (dx / window.innerWidth) * 90 : (-dy / window.innerHeight) * 90;
     const angle = Math.max(-90, Math.min(90, soften(raw)));
 
     const dt = e.timeStamp - drag.lastTime;
@@ -513,7 +575,7 @@
         suppressClick = false;
       }
     },
-    true
+    true,
   );
 
   // Stop native link/image drag-and-drop from hijacking the gesture.

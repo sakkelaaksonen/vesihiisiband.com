@@ -9,12 +9,11 @@
 @font-face {
   font-family: "Blackout Two AM";
   src: url("./font/blackout_two_am-webfont.eot");
-  src: url("./font/blackout_two_am-webfontt.eot?#iefix")
-      format("embedded-opentype"),
+  src:
+    url("./font/blackout_two_am-webfontt.eot?#iefix") format("embedded-opentype"),
     url("./font/blackout_two_am-webfont.woff") format("woff"),
     url("./font/blackout_two_am-webfontt.ttf") format("truetype"),
-    url("./font/blackout_two_am-webfont.svg#blackout_two_am-webfont")
-      format("svg");
+    url("./font/blackout_two_am-webfont.svg#blackout_two_am-webfont") format("svg");
   font-weight: normal;
   font-style: normal;
 }
@@ -26,7 +25,7 @@ body {
   margin: 0px;
   width: 100vw;
   height: 100vh;
-  font-family: "Blackout Two AM";
+  font-family: "Blackout Two AM", sans-serif;
 }
 
 body {
@@ -54,11 +53,8 @@ body {
 }
 
 .stars {
-  background-image: radial-gradient(
-      2px 2px at 20px 30px,
-      #eee,
-      rgba(0, 0, 0, 0)
-    ),
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #eee, rgba(0, 0, 0, 0)),
     radial-gradient(2px 2px at 40px 70px, #fff, rgba(0, 0, 0, 0)),
     radial-gradient(2px 2px at 50px 160px, #ddd, rgba(0, 0, 0, 0)),
     radial-gradient(2px 2px at 90px 40px, #fff, rgba(0, 0, 0, 0)),
