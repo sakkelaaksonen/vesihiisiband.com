@@ -286,21 +286,25 @@ body {
 }
 
 /*
-  Face 4: band portrait with a lofi treatment, no logo. cube.js adds the
+  Face 5: band portrait with a lofi treatment, no logo. cube.js adds the
   .lofi layers. The photo alternates between a duotone and a halftone
   rendering (slow crossfade). The grain, flicker and vignette over it are
   shared by every face (.lofi-fx, below). The duotone colours replace the
   hue tint on this face.
 
-  Fills the face in landscape, anchored above centre to keep the faces in
-  view; in portrait the .lofi box takes the photo's own aspect ratio and
-  is shown whole across the width on black.
+  The halftone backdrop (.lofi--bg, below) always shows above and below
+  the photo:
+  - screens narrower than the photo (~1.25:1, e.g. phones in portrait):
+    the photo box takes the photo's own aspect ratio, full width, centred.
+  - wider screens, where it could fill the screen: it fills it (cover,
+    anchored above centre), with the top and bottom 5% cut off with a
+    clean edge, so the sides stay full.
 */
-.cube-scene .cube__face[data-face="4"] {
+.cube-scene .cube__face[data-face="5"] {
   background-image: none;
 }
 
-.cube__face[data-face="4"] .huerotate {
+.cube__face[data-face="5"] .huerotate {
   display: none;
 }
 
@@ -314,12 +318,22 @@ body {
   overflow: hidden;
 }
 
-@media (orientation: portrait) {
-  .lofi {
-    inset: auto 0;
-    top: 50%;
-    transform: translateY(-50%);
-    aspect-ratio: 960 / 769; /* photo size */
+.lofi:not(.lofi--bg) {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  aspect-ratio: 960 / 769; /* photo size */
+  transform: translate(-50%, -50%);
+}
+
+@media (min-aspect-ratio: 960 / 769) {
+  .lofi:not(.lofi--bg) {
+    inset: 0;
+    width: auto;
+    aspect-ratio: auto;
+    transform: none;
+    clip-path: inset(5% 0); /* clean edge: top and bottom 5% cut off */
   }
 }
 
@@ -375,14 +389,32 @@ body {
   mix-blend-mode: multiply;
 }
 
-/* Face 4 in portrait: soften the photo's edges into the black around it. */
-@media (orientation: portrait) {
-  .lofi::after {
+/* Face 5 on screens narrower than the photo: soften the photo box's edges
+   into the backdrop. (Wider screens get a clean top/bottom cut instead,
+   and the sides stay full.) */
+@media (max-aspect-ratio: 960 / 769) {
+  .lofi:not(.lofi--bg)::after {
     content: "";
     position: absolute;
     inset: 0;
     background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.75) 100%);
   }
+}
+
+/*
+  Face 5's backdrop (.lofi--bg, added by cube.js before the photo): fills
+  the face around the photo box. Same duotone + halftone treatment, but
+  static at 85% halftone, turned upside down and zoomed 300% from the
+  centre, so its dots are coarse too.
+*/
+.lofi.lofi--bg {
+  transform: rotate(180deg) scale(3);
+  transform-origin: center;
+}
+
+.lofi--bg .lofi__halftone {
+  animation: none;
+  opacity: 0.85;
 }
 
 /*
@@ -410,7 +442,7 @@ body {
 /* Film grain: tiled SVG noise, jumped around a few times a second.
    Dark grain: the noise is remapped to light greys (roughly 0.65-1) and
    multiplied, so it only ever darkens and never bleaches a face's tone.
-   Tint it per face with a filter (face 5: red). */
+   Tint it per face with a filter (face 4, the Dozen poster: red). */
 .lofi-fx > .lofi__grain {
   inset: -50%;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.8 0 0 0 .45 .8 0 0 0 .45 .8 0 0 0 .45 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -419,7 +451,7 @@ body {
   animation: lofi-grain 0.5s steps(1, end) infinite;
 }
 
-.cube__face[data-face="5"] .lofi__grain {
+.cube__face[data-face="4"] .lofi__grain {
   filter: sepia(1) saturate(5) hue-rotate(-35deg);
 }
 
@@ -437,7 +469,7 @@ body {
   background: radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.7) 100%);
 }
 
-/* Face 4: start mostly halftone (85%), ease down to 5% (nearly all
+/* Face 5: start mostly halftone (85%), ease down to 5% (nearly all
    duotone), and back; 24s per cycle (12s each way). */
 @keyframes lofi-crossfade {
   from { opacity: 0.85; }
@@ -476,18 +508,18 @@ body {
 }
 
 /*
-  Faces 3 and 5: panning pictures. Face 3 is the Thundra artwork (it has
-  its own band logo), with the starfield; face 5 is the Dozen poster, no
+  Faces 3 and 4: panning pictures. Face 3 is the Thundra artwork (it has
+  its own band logo), with the starfield; face 4 is the Dozen poster, no
   logo. Each is drawn on a ::before layer sized like background-size:
   cover. When the picture is wider than the screen it pans gently from the
   left edge to the right and back, 2 min per cycle (60s each way); when it
-  fits, the pan distance is zero and it stays still (face 5's ~1.4:1 poster
+  fits, the pan distance is zero and it stays still (face 4's ~1.4:1 poster
   fits most landscape screens, so it pans on narrow / portrait ones).
   Always starts at the left edge: the animation restarts whenever the face
   comes into view. Animating transform keeps it off the main thread.
   Per face: --pan-img (picture) and --pan-ratio (its width / height).
 */
-.cube-scene .cube__face:is([data-face="3"], [data-face="5"]) {
+.cube-scene .cube__face:is([data-face="3"], [data-face="4"]) {
   background-image: none;
 }
 
@@ -496,12 +528,12 @@ body {
   --pan-ratio: calc(2048 / 1026);
 }
 
-.cube__face[data-face="5"] {
+.cube__face[data-face="4"] {
   --pan-img: url("./img/dozen-red.jpg");
   --pan-ratio: calc(2048 / 1462);
 }
 
-.cube__face:is([data-face="3"], [data-face="5"])::before {
+.cube__face:is([data-face="3"], [data-face="4"])::before {
   --w: max(100vw, calc(100dvh * var(--pan-ratio))); /* cover width */
   --h: max(100dvh, calc(100vw / var(--pan-ratio))); /* cover height */
   --pan: calc(100vw - var(--w)); /* <= 0: how far it can move left */
@@ -521,7 +553,7 @@ body {
 }
 
 /*
-  Face 5 in portrait (phones): a zoom-and-pan journey instead of the plain
+  Face 4 (Dozen) in portrait (phones): a zoom-and-pan journey instead of the plain
   pan, 45s one way, then back in reverse. Each half accelerates away from
   the edge and eases into the centre (and mirrored on the way out), so it
   lingers on the centre view and turns briskly at the edges:
@@ -534,11 +566,11 @@ body {
   origin top left), with the poster's own bottom red continuing below.
 */
 @media (orientation: portrait) {
-  .cube-scene .cube__face[data-face="5"] {
+  .cube-scene .cube__face[data-face="4"] {
     background-color: #c13737; /* the poster's bottom edge colour */
   }
 
-  .cube__face[data-face="5"]::before {
+  .cube__face[data-face="4"]::before {
     top: 0;
     width: 260vw;
     height: calc(260vw / var(--pan-ratio));
@@ -565,13 +597,13 @@ body {
 }
 
 /* Reduced motion (.motion-reduced): no pan; hold at the left edge
-   (face 5 in portrait: the zoomed-out middle view, where the text fits). */
-.motion-reduced .cube__face:is([data-face="3"], [data-face="5"])::before {
+   (face 4 in portrait: the zoomed-out middle view, where the text fits). */
+.motion-reduced .cube__face:is([data-face="3"], [data-face="4"])::before {
   animation: none;
 }
 
 @media (orientation: portrait) {
-  .motion-reduced .cube__face[data-face="5"]::before {
+  .motion-reduced .cube__face[data-face="4"]::before {
     transform: translateX(-29vw) scale(0.6077);
   }
 }
@@ -648,7 +680,7 @@ body {
 .cube__face[data-face="3"] { --hue-offset: 120deg; }
 .cube__face[data-face="4"] { --hue-offset: 180deg; }
 .cube__face[data-face="5"] { --hue-offset: 240deg; }
-/* Face 6 starts from blue (130deg on the base green, as face 5) and sweeps
+/* Face 6 starts from blue (130deg on the base green, as face 4) and sweeps
    the full wheel. It isn't pinned to the shared hue clock (cube.js), so it
    starts from blue each time it comes into view. */
 .cube__face[data-face="6"] { --hue-offset: 130deg; }
@@ -657,11 +689,12 @@ body {
   animation-name: rotatehue-offset;
 }
 
-/* Face 5: start from blue and swing the short way round through cyan and
-   green to a green-yellow peak, never reaching yellow. Angles are for the
-   base `green` layer: 130deg -> hue ~240 (blue), -30deg -> hue ~90
-   (chartreuse); yellow would be at about -50deg. */
-.cube__face[data-face="5"] .huerotate {
+/* Face 4 (Dozen): start from blue and swing the short way round through
+   cyan and green to a green-yellow peak, never reaching yellow. Angles are
+   for the base `green` layer: 130deg -> hue ~240 (blue), -30deg -> hue ~90
+   (chartreuse); yellow would be at about -50deg. (Keyframe name kept from
+   when the poster was face 5.) */
+.cube__face[data-face="4"] .huerotate {
   animation-name: rotatehue-face5;
 }
 

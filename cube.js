@@ -65,7 +65,7 @@
     faces[n] = face;
   }
 
-  // Face 4's duotone/halftone photo (styled in cube.css). The grain,
+  // Face 5's duotone/halftone band photo (styled in cube.css). The grain,
   // flicker and vignette on every face are in the face markup (.lofi-fx).
   const lofi = document.createElement('div');
   lofi.className = 'lofi';
@@ -73,7 +73,16 @@
   lofi.innerHTML =
     '<div class="lofi__duo"></div>' +
     '<div class="lofi__halftone"><div class="lofi__dots"></div></div>';
-  faces[4].prepend(lofi);
+  faces[5].prepend(lofi);
+
+  // Face 5's backdrop for the bars around the photo: the same
+  // treatment, static 85% halftone, upside down and zoomed (cube.css
+  // .lofi--bg). Before the photo so it sits behind it.
+  const lofiBg = document.createElement('div');
+  lofiBg.className = 'lofi lofi--bg';
+  lofiBg.setAttribute('aria-hidden', 'true');
+  lofiBg.innerHTML = lofi.innerHTML;
+  faces[5].prepend(lofiBg);
 
   // Face 6's roaming blur ring (styled in cube.css .bgroam).
   const bgroam = document.createElement('div');
@@ -98,10 +107,12 @@
     });
   }
 
-  // Die orientation. 1, 2 and 3 meet at a corner, as on a real die.
+  // Die orientation. Opposite faces sum to 7. Faces 3 and 4 are swapped
+  // from a standard die (4 on the right of 1, 3 on the left), so it's a
+  // mirror-image die.
   let front = 1;
   let top = 2;
-  let right = 3;
+  let right = 4;
 
   let busy = false; // snapping animation in progress
   let drag = null;
@@ -113,7 +124,7 @@
 
   // Hidden faces restart their CSS animations when shown. Pin the hue
   // animation to the page clock so every face runs in phase (see cube.css;
-  // face 5 has its own rotatehue-face5 range). Must run after unhiding.
+  // face 4 has its own rotatehue-face5 range). Must run after unhiding.
   // Face 6 is left out so its hue starts fresh from blue
   // each time it comes into view.
   const HUE_RESTART_FACES = new Set(['6']);
