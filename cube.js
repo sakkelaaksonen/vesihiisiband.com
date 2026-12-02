@@ -75,6 +75,13 @@
     '<div class="lofi__halftone"><div class="lofi__dots"></div></div>';
   faces[4].prepend(lofi);
 
+  // Face 6's roaming blur ring (styled in cube.css .bgroam).
+  const bgroam = document.createElement('div');
+  bgroam.className = 'bgroam';
+  bgroam.setAttribute('aria-hidden', 'true');
+  bgroam.innerHTML = '<div class="bgroam__img"></div>';
+  faces[6].prepend(bgroam);
+
   // Flicker (cube.css .lofi__flicker): give every cycle on every face its
   // own random length, 1.30-1.75x the 7.9s base (10.3-13.8s, ~12s on
   // average: 4 dips, so ~3s between dips), so faces don't flicker in step

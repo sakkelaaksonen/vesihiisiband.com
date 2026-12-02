@@ -147,12 +147,16 @@ body {
   100% { translate: 10% 0%; }
 }
 
-/* Face 6: the hiisigrid sphere as the main picture, in face 2's blurred
-   toad-slime ring. Screen blend drops the sphere's black surround, so the
-   blurred slime shows through around and between its lines. Contain: the
-   picture is tall (1511x2015), so cover would crop the sphere. */
+/* Face 6: the hiisigrid sphere as the main picture, under a blurred ring
+   (.bgroam, below). z-index -2 puts the sphere beneath the ring, so when
+   the ring's clear zone closes the blur really covers it (the ring is 80%
+   opaque, so it still glimmers through); it stays above the starfield
+   (same z-index, later in the face). Screen blend drops the sphere's black
+   surround. Contain: the picture is tall (1511x2015), so cover would crop
+   the sphere. */
 .cube__face[data-face="6"]::after {
   --size: min(100vh, 100vw); /* zoomed back from face 2's 125% */
+  z-index: -2;
   background-image: url("./img/hiisigrid.jpg");
   background-size: contain;
   mix-blend-mode: screen;
@@ -169,42 +173,111 @@ body {
   animation: none;
 }
 
-/* Scale for face 6's clear zone; registered so it can be animated. */
-@property --clear-pulse {
+/* Face 6's clear zone: its radius, and where its soft edge reaches full
+   mist (as a multiple of the radius). Registered so they can be animated. */
+@property --clear-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 37vmin;
+}
+
+@property --clear-fade {
   syntax: "<number>";
   inherits: false;
-  initial-value: 1;
+  initial-value: 2;
 }
 
+/*
+  Face 6's blur ring is two layers (cube.js adds them), instead of face 2's
+  single ::before, so the picture can roam without moving the clear zone:
+  - .bgroam: fixed and centred; holds the pulsing clear zone (mask) and
+    the mist's pulsing opacity.
+  - .bgroam__img: the blurred black-and-white Arctic Moss artwork. It
+    roams and zooms by transform only, so the blur isn't recalculated
+    every frame: from 300% at the top left, via the top right (240%) and
+    bottom left (170%), to 120% centred; 60s, then back.
+*/
 .cube__face[data-face="6"]::before {
-  opacity: 0.8;
-  /* Clear centre: the sphere's radius is ~32% of its 100vmin square, so
-     the ring is kept off to ~15% beyond that (37vmin) and fades back in
-     to full by 55vmin. Both pulse between 50% and 150% of that, 10s per
-     cycle. The blurred slime itself breathes in step, scaling 92-112%
-     (the layer is oversized, so its edges never show). */
+  content: none;
+}
+
+.bgroam {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  opacity: 0.8; /* animated by face6-clear-pulse; this is the still value */
+  /* Clear centre of radius --clear-r, with a wide soft edge reaching full
+     mist at --clear-fade times that. All pulse together, 20s per cycle
+     (see face6-clear-pulse), so the mist rolls in and draws back. */
   mask-image: radial-gradient(
     circle at center,
-    transparent calc(37vmin * var(--clear-pulse)),
-    #000 calc(55vmin * var(--clear-pulse))
+    transparent var(--clear-r),
+    #000 calc(var(--clear-r) * var(--clear-fade))
   );
-  animation:
-    face6-clear-pulse 5s ease-in-out infinite alternate,
-    face6-blur-pulse 5s ease-in-out infinite alternate;
+  animation: face6-clear-pulse 20s linear infinite;
 }
 
+.bgroam__img {
+  position: absolute;
+  inset: 0;
+  /* Covers the face in landscape and portrait alike. */
+  background: url("./img/moss-bw.jpeg") center / cover no-repeat;
+  /* 10% dimmer than face 2's blur (0.55). */
+  filter: blur(6px) brightness(0.5);
+  transform-origin: 0 0;
+  animation: face6-bg-roam 60s ease-in-out infinite alternate both;
+}
+
+/* Close (0-9.9s), hold closed for 0.2s (9.9-10.1s), open (10.1-20s); both
+   moves ease in and out. Closing, the soft edge widens (1.4x -> 2.2x the
+   radius) while its solid outer edge still moves inward, and the mist
+   thickens (45% -> 95% opacity), so it rolls in and covers more; opening,
+   it thins and draws back. */
 @keyframes face6-clear-pulse {
-  from { --clear-pulse: 0.5; }
-  to { --clear-pulse: 1.5; }
+  0% {
+    --clear-r: 55.5vmin;
+    --clear-fade: 1.4;
+    opacity: 0.45;
+    animation-timing-function: ease-in-out;
+  }
+  /* 30vmin: 30vh on landscape screens; on portrait ones 30vh would be
+     larger than the open size, so use the shorter side there too. */
+  49.5% {
+    --clear-r: 30vmin;
+    --clear-fade: 2.2;
+    opacity: 0.95;
+    animation-timing-function: linear;
+  }
+  50.5% {
+    --clear-r: 30vmin;
+    --clear-fade: 2.2;
+    opacity: 0.95;
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    --clear-r: 55.5vmin;
+    --clear-fade: 1.4;
+    opacity: 0.45;
+  }
 }
 
-@keyframes face6-blur-pulse {
-  from { scale: 0.92; }
-  to { scale: 1.12; }
+/* Scaled from the top-left corner; translate % is of the face size, and
+   always between -(scale - 1) * 100% and 0 so the picture covers the face. */
+@keyframes face6-bg-roam {
+  0% { transform: translate(0, 0) scale(3); } /* top left */
+  33% { transform: translate(-140%, 0) scale(2.4); } /* top right */
+  66% { transform: translate(0, -70%) scale(1.7); } /* bottom left */
+  100% { transform: translate(-10%, -10%) scale(1.2); } /* centred */
 }
 
-.motion-reduced .cube__face[data-face="6"]::before {
+.motion-reduced .bgroam {
   animation: none;
+}
+
+.motion-reduced .bgroam__img {
+  animation: none;
+  transform: translate(-10%, -10%) scale(1.2);
 }
 
 /* Reduced motion (.motion-reduced): no drift; hold centred. */
