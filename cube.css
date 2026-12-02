@@ -77,8 +77,11 @@ body {
   Belt faces (around the 1-6 axis), with 1 on top, left to right:
   5 (Dozen poster), 3 (Thundra), 2 (toad slime), 4 (band portrait).
 
-  Face 2: the toad-slime artwork (square, with the Vesihiisi logo in its
-  centre, so the separate greensun logo is left off).
+  Faces 2 and 6: a sharp main picture inside a blurred toad-slime ring.
+  Face 2's main picture is the toad-slime artwork itself (square, with the
+  Vesihiisi logo in its centre, so the separate greensun logo is left
+  off); face 6's is the hiisigrid sphere (below), and face 6 also keeps
+  its starfield and its own hue tint.
   - ::after: the sharp image, a square 125% of the screen's shorter side
     (so the whole logo shows, with room to drift), edges faded out. It
     drifts slowly in a circle, 3 min per loop, within a 20% range (+-10%
@@ -91,12 +94,12 @@ body {
   at rest the face has no transform to create one), so they sit under
   the hue tint and everything else.
 */
-.cube-scene .cube__face[data-face="2"] {
+.cube-scene .cube__face:is([data-face="2"], [data-face="6"]) {
   background-image: none;
   isolation: isolate;
 }
 
-.cube__face[data-face="2"]::before {
+.cube__face:is([data-face="2"], [data-face="6"])::before {
   content: "";
   position: absolute;
   inset: -10%; /* blur would otherwise fade at the edges */
@@ -107,7 +110,7 @@ body {
   filter: blur(6px) brightness(0.55);
 }
 
-.cube__face[data-face="2"]::after {
+.cube__face:is([data-face="2"], [data-face="6"])::after {
   --size: min(125vh, 125vw);
   content: "";
   position: absolute;
@@ -144,8 +147,68 @@ body {
   100% { translate: 10% 0%; }
 }
 
+/* Face 6: the hiisigrid sphere as the main picture, in face 2's blurred
+   toad-slime ring. Screen blend drops the sphere's black surround, so the
+   blurred slime shows through around and between its lines. Contain: the
+   picture is tall (1511x2015), so cover would crop the sphere. */
+.cube__face[data-face="6"]::after {
+  --size: min(100vh, 100vw); /* zoomed back from face 2's 125% */
+  background-image: url("./img/hiisigrid.jpg");
+  background-size: contain;
+  mix-blend-mode: screen;
+}
+
+/* Face 6: the starfield goes behind the blurred ring, which is 80% opaque,
+   so the stars only glimmer faintly through the blur. */
+.cube__face[data-face="6"] .space__container {
+  z-index: -2;
+}
+
+/* Face 6's sphere stays in one place (no drift). */
+.cube__face[data-face="6"]::after {
+  animation: none;
+}
+
+/* Scale for face 6's clear zone; registered so it can be animated. */
+@property --clear-pulse {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+.cube__face[data-face="6"]::before {
+  opacity: 0.8;
+  /* Clear centre: the sphere's radius is ~32% of its 100vmin square, so
+     the ring is kept off to ~15% beyond that (37vmin) and fades back in
+     to full by 55vmin. Both pulse between 50% and 150% of that, 10s per
+     cycle. The blurred slime itself breathes in step, scaling 92-112%
+     (the layer is oversized, so its edges never show). */
+  mask-image: radial-gradient(
+    circle at center,
+    transparent calc(37vmin * var(--clear-pulse)),
+    #000 calc(55vmin * var(--clear-pulse))
+  );
+  animation:
+    face6-clear-pulse 5s ease-in-out infinite alternate,
+    face6-blur-pulse 5s ease-in-out infinite alternate;
+}
+
+@keyframes face6-clear-pulse {
+  from { --clear-pulse: 0.5; }
+  to { --clear-pulse: 1.5; }
+}
+
+@keyframes face6-blur-pulse {
+  from { scale: 0.92; }
+  to { scale: 1.12; }
+}
+
+.motion-reduced .cube__face[data-face="6"]::before {
+  animation: none;
+}
+
 /* Reduced motion (.motion-reduced): no drift; hold centred. */
-.motion-reduced .cube__face[data-face="2"]::after {
+.motion-reduced .cube__face:is([data-face="2"], [data-face="6"])::after {
   animation: none;
 }
 
@@ -440,17 +503,10 @@ body {
   }
 }
 
-/* Face 6: the hiisigrid sphere instead of the logo, with the starfield and
-   rotating star over it. Its black surround blends into the face colour. */
-.cube__face[data-face="6"] {
-  background-image: url("./img/hiisigrid.jpg");
-}
-
-
-/* Starfield on faces 1, 3 and 6; rotating Grünbaum star on 1 and 6 only.
+/* Starfield on faces 1, 3 and 6; rotating Grünbaum star on face 1 only.
    The hue-rotation layer stays on every face. */
 .cube__face:is([data-face="2"], [data-face="4"], [data-face="5"]) .space__container,
-.cube__face:is([data-face="2"], [data-face="3"], [data-face="4"], [data-face="5"]) .grumbaum__img--wrapper {
+.cube__face:is([data-face="2"], [data-face="3"], [data-face="4"], [data-face="5"], [data-face="6"]) .grumbaum__img--wrapper {
   display: none;
 }
 
@@ -523,14 +579,6 @@ body {
    the full wheel. It isn't pinned to the shared hue clock (cube.js), so it
    starts from blue each time it comes into view. */
 .cube__face[data-face="6"] { --hue-offset: 130deg; }
-
-/* Face 6's star runs the slow zoom cycle at every screen size, starting
-   from its largest point (36% of the 150s cycle: scale 1.8) and shrinking
-   from there. Restarts each time the face comes into view. */
-.cube__face[data-face="6"] .grumbaum--zoomer {
-  transform-origin: center center;
-  animation: grumbaumzoominout 150s -54s infinite;
-}
 
 .cube__face .huerotate {
   animation-name: rotatehue-offset;

@@ -107,7 +107,7 @@
   // Hidden faces restart their CSS animations when shown. Pin the hue
   // animation to the page clock so every face runs in phase (see cube.css;
   // face 5 has its own rotatehue-face5 range). Must run after unhiding.
-  // Face 6 is left out so its hue (and star zoom) start fresh from blue
+  // Face 6 is left out so its hue starts fresh from blue
   // each time it comes into view.
   const HUE_RESTART_FACES = new Set(['6']);
   function syncHue(face) {
