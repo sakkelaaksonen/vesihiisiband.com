@@ -35,14 +35,18 @@
   const SPRING_FULL = spring(0.0086, 0.65);
   const SPRING_REDUCED = spring(0.02, 1, true);
 
-  // ?motion=full forces the full spring even when the OS asks for reduced
-  // motion (for testing on machines with that setting on).
-  const forceFullMotion = new URLSearchParams(location.search).get('motion') === 'full';
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const fullMotion = () => forceFullMotion || !reducedMotion.matches;
-  // Lets CSS-only motion (face 4's grain and flicker) honour ?motion=full.
-  if (forceFullMotion) document.documentElement.classList.add('motion-full');
   const params = new URLSearchParams(location.search);
+  // Reduced motion follows the OS setting (prefers-reduced-motion) by
+  // default; ?reduced=1 forces it on and ?reduced=0 forces full motion.
+  // Reduced: no bounce, no intro roll, no auto-rotation, and (via
+  // .motion-reduced in cube.css) no pan, drift, grain or flicker.
+  const reducedParam = params.get('reduced');
+  const reduced =
+    reducedParam === '1' ? true
+    : reducedParam === '0' ? false
+    : window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fullMotion = () => !reduced;
+  if (reduced) document.documentElement.classList.add('motion-reduced');
   // ?faceid=1 shows the face number badges (debugging).
   if (params.get('faceid') === '1') document.documentElement.classList.add('show-faceid');
   // ?nologo=1 hides the social links on every face.
@@ -358,7 +362,7 @@
   // Every 20-120s, turn up / down / not at all, plus left / right / not
   // at all (a diagonal is two quarter turns in a row). Neither: stay on
   // this face and pick a new time. A face change by the user resets the
-  // wait to 30s. Off with reduced motion unless ?motion=full.
+  // wait to 30s. Off with reduced motion (OS setting or ?reduced=1).
 
   const AUTO_MIN_MS = 20000;
   const AUTO_MAX_MS = 120000;
@@ -509,8 +513,7 @@
   // tilted 35deg along the diagonal (its left and bottom neighbours
   // showing), rolls down-left onto the screen in 0.35s easing in
   // (accelerating), then a spring takes over with part of that speed so it
-  // swings a little past and settles. Skipped with reduced motion unless
-  // ?motion=full.
+  // swings a little past and settles. Skipped with reduced motion.
   const INTRO_ANGLE = 35; // total tilt along the diagonal
   const INTRO_MS = 350;
   const INTRO_BOUNCE = 0.4; // share of the arrival speed carried into the bounce

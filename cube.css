@@ -144,11 +144,9 @@ body {
   100% { translate: 10% 0%; }
 }
 
-/* Reduced motion: no drift; hold centred. */
-@media (prefers-reduced-motion: reduce) {
-  html:not(.motion-full) .cube__face[data-face="2"]::after {
-    animation: none;
-  }
+/* Reduced motion (.motion-reduced): no drift; hold centred. */
+.motion-reduced .cube__face[data-face="2"]::after {
+  animation: none;
 }
 
 /*
@@ -329,12 +327,11 @@ body {
   81% { opacity: 0; }
 }
 
-/* Reduced motion: still grain, no flicker (the slow crossfade stays).
-   cube.html?motion=full sets .motion-full to override. */
-@media (prefers-reduced-motion: reduce) {
-  html:not(.motion-full) :is(.lofi__grain, .lofi__flicker) {
-    animation: none;
-  }
+/* Reduced motion (.motion-reduced, set by cube.js from the OS setting or
+   ?reduced=0/1): still grain, no flicker (the slow
+   crossfade stays). */
+.motion-reduced :is(.lofi__grain, .lofi__flicker) {
+  animation: none;
 }
 
 /*
@@ -369,11 +366,9 @@ body {
   to { transform: translateX(var(--pan)); }
 }
 
-/* Reduced motion: no pan; hold at the left edge. */
-@media (prefers-reduced-motion: reduce) {
-  html:not(.motion-full) .cube__face[data-face="3"]::before {
-    animation: none;
-  }
+/* Reduced motion (.motion-reduced): no pan; hold at the left edge. */
+.motion-reduced .cube__face[data-face="3"]::before {
+  animation: none;
 }
 
 /* Face 6: the hiisigrid sphere instead of the logo, with the starfield and
