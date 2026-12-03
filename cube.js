@@ -502,6 +502,26 @@
     scheduleAuto(randomAutoDelay());
   }
 
+  // --- Social links menu (cube.css .social), one on every face ---
+  // The open state is shared (.social-open on <html>), so it stays the same
+  // as the cube turns. Escape closes it.
+  const socialToggles = cube.querySelectorAll('.social__toggle');
+  function setSocialOpen(open) {
+    document.documentElement.classList.toggle('social-open', open);
+    for (const t of socialToggles) {
+      t.setAttribute('aria-expanded', String(open));
+      t.querySelector('.social__label').textContent = open ? 'Hide links' : 'Show links';
+    }
+  }
+  for (const t of socialToggles) {
+    t.addEventListener('click', () => {
+      setSocialOpen(!document.documentElement.classList.contains('social-open'));
+    });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setSocialOpen(false);
+  });
+
   // --- Pointer (touch + mouse) dragging ---
 
   scene.addEventListener('pointerdown', (e) => {

@@ -850,8 +850,46 @@ body {
   }
 }
 
+/*
+  Face 4 (Dozen) in landscape: the poster keeps the shared cover size and
+  zooms and pans over it, like a faster take on face 3's pan, favouring
+  the top of the poster:
+    start  - zoomed in 1.5x on the top right
+    middle - zoomed out to cover the screen, aligned to the top
+    end    - zoomed in 1.5x on the left, upper-middle
+  30s one way (smooth ease-in-out each half), then back in reverse. Never
+  smaller than cover, so no gaps. Scaled from the centre; translate is in
+  % of the poster's own (cover) size, and +-25% stays within the zoomed
+  poster on any landscape screen. The middle shifts down by the cover
+  overflow, (--h - 100dvh) / 2, which puts the poster's top at the
+  screen's top.
+*/
+@media (orientation: landscape) {
+  .cube__face[data-face="4"]::before {
+    transform-origin: center;
+    animation: face4-zoom-pan-wide 30s linear 0s infinite alternate both;
+  }
+}
+
+@keyframes face4-zoom-pan-wide {
+  0% {
+    /* top right, close */
+    transform: translate(-25%, 25%) scale(1.5);
+    animation-timing-function: ease-in-out;
+  }
+  50% {
+    /* cover, top-aligned */
+    transform: translate(0, calc((var(--h) - 100dvh) / 2)) scale(1);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    /* left, upper-middle, close */
+    transform: translate(25%, 12.5%) scale(1.5);
+  }
+}
+
 /* Reduced motion (.motion-reduced): no pan; hold at the left edge
-   (face 4 in portrait: the zoomed-out middle view, where the text fits). */
+   (face 4: the zoomed-out middle view). */
 .motion-reduced .cube__face:is([data-face="3"], [data-face="4"])::before {
   animation: none;
 }
@@ -870,35 +908,10 @@ body {
   display: none;
 }
 
-/* Social links: a soft halo keeps the icons readable over busy or bright
-   pictures. The icons are black PNGs; --link-invert sets their tone (0.9 =
-   light) and --link-halo the halo colour. Face 3's artwork is pale, so it
-   gets dark icons with a light halo instead. */
-.cube-scene .links a {
-  --link-invert: 0.9;
-  --link-halo: 0, 0, 0;
-  filter: invert(var(--link-invert)) drop-shadow(0 0 1px rgba(var(--link-halo), 0.9))
-    drop-shadow(0 0 5px rgba(var(--link-halo), 0.8));
-}
-
-.cube-scene .links a:hover {
-  --link-invert: 1;
-}
-
-.cube-scene .cube__face[data-face="3"] .links a {
-  --link-invert: 0.08;
-  --link-halo: 255, 255, 255;
-}
-
-.cube-scene .cube__face[data-face="3"] .links a:hover {
-  --link-invert: 0;
-}
-
 /* main.css sizes its full-screen layers with 100vw/100vh; inside a face,
    size them to the face (the visible screen) instead, see .cube__face. */
 .cube__face .fullscreen,
-.cube__face .grumbaum__link,
-.cube__face .links {
+.cube__face .grumbaum__link {
   width: 100%;
 }
 
@@ -927,9 +940,165 @@ body {
   pointer-events: none;
 }
 
-/* Social links hidden with cube.html?nologo=1 (sets .hide-links). */
-.hide-links .cube-scene .links {
+/*
+  Social links: a round button with a social/share icon (three connected
+  dots), left of the play button. Opening it (.social-open on <html>, set
+  by cube.js, shared by every face) crossfades the icon to an "x" and
+  slides the links out to its left as round buttons of the same size. The dark round backing keeps them readable on every face.
+  Hidden entirely with ?nologo=1 (.hide-links).
+*/
+.social {
+  position: absolute;
+  top: 1rem;
+  right: calc(1rem + 44px + 8px); /* left of the play button */
+  z-index: 10;
+  display: flex;
+  flex-direction: row-reverse; /* toggle on the right, links to its left */
+  align-items: center;
+  gap: 8px;
+}
+
+.hide-links .social {
   display: none;
+}
+
+.social__toggle,
+.social__link {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+/* Closed: the social icon, three connected dots (an inline SVG as a white
+   mask). Open: it turns away and fades out while an "x" turns in. */
+.social__icon {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.6 13.5l6.8 4M15.4 6.5l-6.8 4' fill='none' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3C/svg%3E")
+    center / 22px 22px no-repeat;
+  transition:
+    opacity 0.2s ease,
+    rotate 0.25s ease;
+}
+
+.social__plus,
+.social__plus::after {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 2px;
+  margin: -1px 0 0 -8px;
+  background: #fff;
+}
+
+.social__plus {
+  opacity: 0;
+  rotate: -45deg;
+  transition:
+    opacity 0.2s ease,
+    rotate 0.25s ease;
+}
+
+.social__plus::after {
+  content: "";
+  left: 0;
+  top: 0;
+  margin: 0;
+  rotate: 90deg;
+}
+
+.social-open .social__icon {
+  opacity: 0;
+  rotate: 90deg;
+}
+
+.social-open .social__plus {
+  opacity: 1;
+  rotate: 45deg;
+}
+
+/* Icons: the black icon images (--icon, from main.css) as a white mask. */
+.social__link::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  mask: var(--icon) center / 24px 24px no-repeat;
+}
+
+.social__menu {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+}
+
+/* Closed: tucked behind the toggle, invisible and not focusable. */
+.social__link {
+  opacity: 0;
+  visibility: hidden;
+  translate: 24px 0;
+  scale: 0.6;
+  transition:
+    opacity 0.2s ease,
+    translate 0.25s ease,
+    scale 0.25s ease,
+    visibility 0s linear 0.25s;
+}
+
+.social-open .social__link {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  scale: 1;
+  transition:
+    opacity 0.2s ease,
+    translate 0.25s ease,
+    scale 0.25s ease,
+    visibility 0s;
+}
+
+/* Stagger: the link nearest the toggle comes out first. */
+.social-open .social__link:nth-child(2) {
+  transition-delay: 0.05s;
+}
+
+.social-open .social__link:nth-child(3) {
+  transition-delay: 0.1s;
+}
+
+.social .social__toggle:hover,
+.social .social__link:hover {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.social .social__toggle:focus-visible,
+.social .social__link:focus-visible {
+  outline: 2px solid #3dff6e;
+  outline-offset: 2px;
+}
+
+/* Text for screen readers only. */
+.social__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.motion-reduced .social .social__link,
+.motion-reduced .social .social__icon,
+.motion-reduced .social .social__plus {
+  transition: none;
 }
 
 /*
