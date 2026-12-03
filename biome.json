@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!archive", "!font", "!package-lock.json"]
+    "includes": ["**", "!archive", "!font", "!dist", "!package-lock.json"]
   },
   "formatter": {
     "enabled": true,
