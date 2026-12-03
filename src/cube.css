@@ -142,8 +142,9 @@
     animation: hue-cycle 100s infinite alternate;
   }
 
-  /* The rotating Grünbaum star (main.css) belongs to the logo theme only. */
-  .cube__face:not([data-theme="logo"]) .grumbaum__img--wrapper {
+  /* The rotating Grünbaum star (main.css) is off unless a theme shows it
+     (logo); hidden, its background picture is never downloaded. */
+  .star {
     display: none;
   }
 
@@ -421,6 +422,16 @@
 @layer themes {
   .cube__face[data-theme="logo"] {
     --hue-offset: 0deg;
+  }
+
+  /* The rotating star: only this theme shows it, so only this face loads
+     its picture. */
+  .cube__face[data-theme="logo"] .star {
+    display: grid;
+  }
+
+  .cube__face[data-theme="logo"] .star__spin {
+    background-image: url("./img/grumbaum-rigby.gif");
   }
 
   /* The logo on its own layer, looping logo-fly from the start each time

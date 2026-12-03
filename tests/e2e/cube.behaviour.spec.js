@@ -96,6 +96,22 @@ test('reduced motion follows ?reduced', async ({ page }) => {
   await expect(page.locator('html')).not.toHaveClass(/motion-reduced/);
 });
 
+test('the star picture loads only on the face that shows it', async ({ page }) => {
+  const starRequests = (face) => {
+    const urls = [];
+    const onRequest = (r) => /grumbaum/.test(r.url()) && urls.push(r.url());
+    page.on('request', onRequest);
+    return async () => {
+      await open(page, STILL, face);
+      await page.waitForLoadState('networkidle');
+      page.off('request', onRequest);
+      return urls.length;
+    };
+  };
+  expect(await starRequests(2)()).toBe(0); // toad: no star
+  expect(await starRequests(1)()).toBe(1); // logo: the star
+});
+
 test('no errors in the console', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
