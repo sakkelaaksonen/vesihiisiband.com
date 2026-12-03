@@ -35,8 +35,11 @@
          faces sum to 7). Faces are styled by theme in cube.css, so moving a
          picture to another face is a change to this list only. -->
     <div class="cube" data-themes="logo toad thundra dozen portrait grid">
-      <!-- Face 1 is the page itself; cube.js clones it into faces 2-6. -->
-      <section class="cube__face" data-face="1" data-theme="logo">
+      <!-- Face 1 is the page itself; cube.js clones it into faces 2-6. It
+           starts hidden: cube.js shows the requested face once it's ready,
+           so face 1 (and its pictures) don't flash up or load on the way to
+           another face. -->
+      <section class="cube__face" data-face="1" data-theme="logo" hidden>
         <span class="cube__debug">1</span>
         <span class="cube__shade" aria-hidden="true"></span>
         <!-- Auto-rotate play/pause; cube.js sets its state, label and link. -->
@@ -73,10 +76,9 @@
           <div class="stars"></div>
         </div>
         <div class="fullscreen huerotate">
-          <div class="grumbaum__link fullscreen">
-            <span class="grumbaum__img--wrapper grumbaum--zoomer">
-              <img src="./img/grumbaum-rigby.gif" class="grumbaum__img grumbaum__img--rotate" alt="" />
-            </span>
+          <!-- The rotating star; its picture is set in cube.css (logo theme). -->
+          <div class="star" aria-hidden="true">
+            <div class="star__spin"></div>
           </div>
         </div>
         <div class="texture" aria-hidden="true">
