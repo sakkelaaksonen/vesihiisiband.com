@@ -1,17 +1,3 @@
-@keyframes rotatehue {
-  0% {
-    filter: hue-rotate(0deg);
-  }
-
-  50% {
-    filter: hue-rotate(359deg);
-  }
-
-  to {
-    filter: hue-rotate(0deg);
-  }
-}
-
 @keyframes rotateblock {
   from {
     transform: rotate(0deg);
