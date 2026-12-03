@@ -852,29 +852,35 @@ body {
 
 /*
   Face 4 (Dozen) in landscape: the poster keeps the shared cover size and
-  zooms and pans over it, like a faster take on face 3's pan, favouring
-  the top of the poster:
-    start  - zoomed in 1.5x on the top right
+  zooms and pans gently over it, close to face 3's pan:
+    start  - zoomed in 1.2x on the top right
     middle - zoomed out to cover the screen, aligned to the top
-    end    - zoomed in 1.5x on the left, upper-middle
-  30s one way (smooth ease-in-out each half), then back in reverse. Never
-  smaller than cover, so no gaps. Scaled from the centre; translate is in
-  % of the poster's own (cover) size, and +-25% stays within the zoomed
-  poster on any landscape screen. The middle shifts down by the cover
-  overflow, (--h - 100dvh) / 2, which puts the poster's top at the
-  screen's top.
+    end    - zoomed in 1.2x on the bottom left, with the poster's bottom
+             edge lifted to 75% of the screen height (at most a 25% gap,
+             filled with the poster's own red)
+  50s one way (smooth ease-in-out each half), then back in reverse.
+  Scaled from the centre; translate is in % of the poster's own (cover)
+  size, and sideways up to +-(zoom - 1) / 2 (here +-10%) stays within the
+  zoomed poster on any landscape screen. The middle shifts down by the
+  cover overflow, (--h - 100dvh) / 2, which puts the poster's top at the
+  screen's top. The end's bottom edge sits at 50dvh + 0.6 --h + y, so
+  y = 25dvh - 0.6 --h puts it at 75dvh.
 */
 @media (orientation: landscape) {
+  .cube-scene .cube__face[data-face="4"] {
+    background-color: #c13737; /* the poster's bottom edge colour */
+  }
+
   .cube__face[data-face="4"]::before {
     transform-origin: center;
-    animation: face4-zoom-pan-wide 30s linear 0s infinite alternate both;
+    animation: face4-zoom-pan-wide 50s linear 0s infinite alternate both;
   }
 }
 
 @keyframes face4-zoom-pan-wide {
   0% {
     /* top right, close */
-    transform: translate(-25%, 25%) scale(1.5);
+    transform: translate(-10%, 10%) scale(1.2);
     animation-timing-function: ease-in-out;
   }
   50% {
@@ -883,8 +889,8 @@ body {
     animation-timing-function: ease-in-out;
   }
   100% {
-    /* left, upper-middle, close */
-    transform: translate(25%, 12.5%) scale(1.5);
+    /* bottom left, close; poster bottom at 75% of the screen */
+    transform: translate(10%, calc(25dvh - 0.6 * var(--h))) scale(1.2);
   }
 }
 
@@ -981,7 +987,8 @@ body {
   position: absolute;
   inset: 0;
   background: #fff;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.6 13.5l6.8 4M15.4 6.5l-6.8 4' fill='none' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3C/svg%3E")
+  mask:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.6 13.5l6.8 4M15.4 6.5l-6.8 4' fill='none' stroke='%23000' stroke-width='2'/%3E%3Ccircle cx='18' cy='5' r='3'/%3E%3Ccircle cx='6' cy='12' r='3'/%3E%3Ccircle cx='18' cy='19' r='3'/%3E%3C/svg%3E")
     center / 22px 22px no-repeat;
   transition:
     opacity 0.2s ease,
