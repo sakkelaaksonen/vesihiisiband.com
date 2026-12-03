@@ -1,39 +1,29 @@
 {
   "name": "vesihiisiband.com",
-
   "version": "1.1.0",
-
   "description": "vesihiisiband.com",
-
   "repository": {
     "type": "git",
-
     "url": "git+https://github.com/sakkelaaksonen/vesihiisiband.com.git"
   },
-
   "keywords": [
     "vesihiisiband"
   ],
-
   "author": "Sakari Laaksonen",
-
   "license": "MIT",
-
   "bugs": {
     "url": "https://github.com/sakkelaaksonen/vesihiisiband.com/issues"
   },
-
   "homepage": "https://github.com/sakkelaaksonen/vesihiisiband.com#readme",
-
   "scripts": {
+    "dev": "vite --open",
+    "dev:lan": "vite --host",
     "lint": "biome lint .",
-
     "check": "biome check .",
-
     "fix": "biome check --write ."
   },
-
   "devDependencies": {
-    "@biomejs/biome": "2.6.9"
+    "@biomejs/biome": "2.6.9",
+    "vite": "8.4.1"
   }
 }
