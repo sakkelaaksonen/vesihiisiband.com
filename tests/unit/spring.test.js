@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { spring, stepSpring } from '../../dist/js/spring.js';
+import { spring, stepSpring } from '../../src/js/spring.js';
 
 // The site's springs (cube.js).
 const FULL = spring(0.0086, 0.65);

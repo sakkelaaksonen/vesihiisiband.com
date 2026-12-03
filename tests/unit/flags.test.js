@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { readFlags, withFlag } from '../../dist/js/flags.js';
+import { readFlags, withFlag } from '../../src/js/flags.js';
 
 describe('flags', () => {
   test('defaults follow the OS reduced-motion setting', () => {

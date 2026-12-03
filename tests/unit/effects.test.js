@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { backdropTiles } from '../../dist/js/effects.js';
+import { backdropTiles } from '../../src/js/effects.js';
 
 const RATIO = 960 / 769; // the band photo
 const isWhole = (n) => Math.abs(n - Math.round(n)) < 1e-9;

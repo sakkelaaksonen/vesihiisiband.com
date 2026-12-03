@@ -17,13 +17,16 @@
   "homepage": "https://github.com/sakkelaaksonen/vesihiisiband.com#readme",
   "type": "module",
   "scripts": {
-    "dev": "vite public --open",
-    "dev:lan": "vite public --host",
+    "dev": "vite --open",
+    "dev:lan": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --open",
     "lint": "biome lint .",
     "check": "biome check .",
     "fix": "biome check --write .",
     "test": "node --test tests/unit/*.test.js",
     "test:e2e": "playwright test",
+    "test:e2e:build": "E2E_BUILD=1 playwright test",
     "test:visual:update": "playwright test --project=visual-desktop --project=visual-phone --update-snapshots",
     "test:all": "npm run check && npm test && npm run test:e2e"
   },

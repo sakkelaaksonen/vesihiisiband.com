@@ -1,5 +1,6 @@
-# Lint and unit tests on every push and pull request. The browser tests
-# (npm run test:e2e) run locally only.
+# Lint, unit tests and the production build (what Sevalla runs) on every
+# push and pull request. The browser tests (npm run test:e2e) run locally
+# only.
 name: Check
 
 on:
@@ -18,3 +19,4 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - run: npm run build

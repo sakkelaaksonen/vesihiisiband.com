@@ -1,6 +1,8 @@
 /*
-  Browser tests (npm run test:e2e). Runs against the Vite dev server, which
-  it starts itself (ES modules don't load from file:// URLs).
+  Browser tests. Playwright starts the server itself:
+    npm run test:e2e        - the Vite dev server (the source, src/)
+    npm run test:e2e:build  - a fresh production build (dist/), via vite
+                              preview, to check the built site
 
   Browser: $CHROMIUM if set, else the system Chromium at /usr/bin/chromium
   if there is one, else Playwright's own (npx playwright install chromium;
@@ -17,7 +19,13 @@
 import { existsSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
 
-const PORT = 5179;
+// Own ports, so the tests can run next to `npm run dev` (Vite allows one dev
+// server per project unless told otherwise: --bypass-lock).
+const BUILD = Boolean(process.env.E2E_BUILD);
+const PORT = BUILD ? 5180 : 5179;
+const SERVER = BUILD
+  ? `npx vite build && npx vite preview --port ${PORT} --strictPort`
+  : `npx vite --port ${PORT} --strictPort --bypass-lock`;
 const systemChromium =
   !process.env.CI && existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined;
 const chromium = process.env.CHROMIUM ?? systemChromium;
@@ -36,11 +44,9 @@ export default defineConfig({
   },
   snapshotPathTemplate: 'tests/e2e/screenshots/{projectName}/{arg}{ext}',
   webServer: {
-    // Own port, so it can run next to `npm run dev` (Vite allows one dev
-    // server per project unless told otherwise).
-    command: `npx vite public --port ${PORT} --strictPort --bypass-lock`,
+    command: SERVER,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: true,
+    reuseExistingServer: !BUILD, // a build run always builds fresh
   },
   projects: [
     {

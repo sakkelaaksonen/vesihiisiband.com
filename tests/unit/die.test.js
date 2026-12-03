@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { MOVES, opposite, pathTo, positions, turn, turnAll } from '../../dist/js/die.js';
+import { MOVES, opposite, pathTo, positions, turn, turnAll } from '../../src/js/die.js';
 
 // The site's starting orientation (cube.js): 4 on the right of 1, which
 // makes it a mirror-image die.
