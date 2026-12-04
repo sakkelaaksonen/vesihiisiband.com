@@ -379,9 +379,10 @@
 /* === 3. Layers shared by every face ==================================== */
 
 @layer shared {
-  /* Hue tint (.huerotate, styled in main.css): slowly round the colour wheel. */
+  /* Hue tint (.huerotate, styled in main.css): slowly round the colour
+     wheel, starting from each theme's --hue-offset (set in section 5). */
   .cube__face .huerotate {
-    animation: hue 100s linear infinite;
+    animation: hue 50s linear infinite;
   }
 
   /*
@@ -442,8 +443,12 @@
 }
 
 @keyframes hue {
+  from {
+    filter: hue-rotate(var(--hue-offset, 0deg));
+  }
+
   to {
-    filter: hue-rotate(360deg);
+    filter: hue-rotate(calc(var(--hue-offset, 0deg) + 360deg));
   }
 }
 
@@ -708,11 +713,18 @@
    The artwork has the Vesihiisi logo in its centre, so the greensun logo
    is left off. See "Framed picture" in section 4. */
 
+@layer themes {
+  .cube__face[data-theme="toad"] {
+    --hue-offset: 60deg;
+  }
+}
+
 /* --- thundra: the Thundra artwork, panning, with the starfield ---------
    The artwork has its own band logo. See "Panning picture" in section 4. */
 
 @layer themes {
   .cube__face[data-theme="thundra"] {
+    --hue-offset: 120deg;
     --pan-img: url("./img/thundra-logo.jpg");
     --pan-ratio: calc(2048 / 1026);
   }
@@ -730,6 +742,14 @@
 
   .cube__face[data-theme="dozen"] .texture__grain {
     filter: sepia(1) saturate(5) hue-rotate(-35deg); /* red grain */
+  }
+
+  /* Hue tint: start from blue and swing the short way round through cyan
+     and green to a green-yellow peak, never reaching yellow. Angles are for
+     the base `green` layer: 130deg -> hue ~240 (blue), -30deg -> hue ~90
+     (chartreuse); yellow would be at about -50deg. */
+  .cube__face[data-theme="dozen"] .huerotate {
+    animation: hue-dozen 50s infinite alternate;
   }
 
   /*
@@ -788,6 +808,16 @@
     .motion-reduced .cube__face[data-theme="dozen"]::before {
       transform: translateX(-29vw) scale(0.6077);
     }
+  }
+}
+
+@keyframes hue-dozen {
+  from {
+    filter: hue-rotate(130deg);
+  }
+
+  to {
+    filter: hue-rotate(-30deg);
   }
 }
 
@@ -1033,6 +1063,12 @@
    the mist (src/partials/mist.html). */
 
 @layer themes {
+  /* Starts from blue (130deg on the base green, like dozen) and sweeps the
+     full wheel. */
+  .cube__face[data-theme="grid"] {
+    --hue-offset: 130deg;
+  }
+
   /* The sphere, under the mist. z-index -2 puts it beneath the mist, so
      when the mist's clear zone closes the blur really covers it (the mist
      is partly transparent, so it still glimmers through); it stays above
