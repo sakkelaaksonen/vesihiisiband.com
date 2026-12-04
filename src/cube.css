@@ -831,6 +831,24 @@
   .cube__face[data-theme="toad"] {
     --hue-offset: 60deg;
   }
+
+  /* Phones: start from the centre and glide out to the drift circle's
+     starting point (10% right) at the circle's own speed, 28.6 s, then
+     carry on round the circle. The circle waits at its start meanwhile
+     (the delay), and the lead-in, on transform, adds to it. */
+  @media (orientation: portrait) {
+    .cube__face[data-theme="toad"]::after {
+      animation:
+        drift-circle 180s linear 28.6s infinite both,
+        drift-lead-in 28.6s linear;
+    }
+  }
+}
+
+@keyframes drift-lead-in {
+  from {
+    transform: translateX(-10%);
+  }
 }
 
 /* --- thundra: the Thundra artwork, panning, with the starfield ---------
