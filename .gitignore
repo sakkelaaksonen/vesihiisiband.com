@@ -3,5 +3,6 @@ dist
 test-results
 playwright-report
 tests/e2e/screenshots
+tests/perf/out
 video/*
 *.mp4

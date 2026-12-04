@@ -77,6 +77,8 @@ const cube = scene.querySelector('.cube');
 // in die order. A face is shown when it has a position (data-slot); the
 // geometry is all in cube.css.
 const faces = [null, ...cube.querySelectorAll('.cube__face')]; // faces[1..6]
+const shades = faces.map((face) => face?.querySelector('.cube__shade'));
+let shownShades = []; // the lighting layers of the faces shown (see place)
 
 randomizeFlicker(cube.querySelectorAll('.texture__flicker'));
 
@@ -108,6 +110,7 @@ function place(axis, slots) {
     else delete face.dataset.slot;
     face.inert = n !== state.die.front;
   }
+  shownShades = [...slots.keys()].map((n) => shades[n]);
 }
 
 function layoutRest() {
@@ -136,6 +139,9 @@ function setAngle(_axis, angle, velocity = 0) {
   const s = flags.reduced ? 0 : Math.min(STRETCH_MAX, Math.abs(velocity) * STRETCH);
   cube.style.setProperty('--angle', `${angle}deg`);
   cube.style.setProperty('--stretch', s.toFixed(4));
+  // The shown faces' lighting, set directly: passing it down from the cube
+  // would restyle every element of every shown face, each frame.
+  for (const shade of shownShades) shade.style.setProperty('--angle', `${angle}deg`);
 }
 
 // --- Turning ------------------------------------------------------------
