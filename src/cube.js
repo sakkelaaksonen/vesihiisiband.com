@@ -8,14 +8,18 @@
   with depth = viewport width; for vertical, the four around the X axis use
   depth = viewport height. At rest only the front face is rendered.
 
-  Sections: settings, faces, stage (layout + lighting), turning, routing
+  The geometry and lighting are in cube.css; this file sets each shown
+  face's position (data-slot), the turning axis (data-axis) and, while
+  turning, --angle and --stretch.
+
+  Sections: settings, faces, stage (positions), turning, routing
   (#hash), auto-rotation, input, intro, start. Pure logic lives in js/:
   die.js (orientation), spring.js (snap physics), flags.js (URL flags),
   effects.js (CSS effect helpers), controls.js (buttons).
 */
 import { initPlayButton, initSocialMenu } from './js/controls.js';
 import { opposite, pathTo, turn, turnAll } from './js/die.js';
-import { fitBackdropTiles, randomizeFlicker } from './js/effects.js';
+import { randomizeFlicker } from './js/effects.js';
 import { applyFlags, readFlags } from './js/flags.js';
 import { runSpring, spring } from './js/spring.js';
 
@@ -61,19 +65,6 @@ const KEY_MOVES = {
   ArrowUp: ['x', 1],
 };
 
-// Lighting. Direction toward the light (CSS axes: x right, y down, z toward
-// the viewer): upper left, mostly in front.
-const LIGHT = normalise([-0.35, -0.45, 0.82]);
-const BEVEL_PX = 22; // width of the dark edge band
-const BEVEL_LIT = 0.35; // max black alpha on edges facing the light
-const BEVEL_SHADOW = 0.6; // max black alpha on edges facing away
-const FACE_SHADOW = 0.6; // max darkening as a face turns from the light
-const FACE_GLOW = 0.4; // max brightening as a face turns toward it
-
-// Themes whose hue tint restarts each time the face comes into view
-// (the rest are kept in phase with the page clock).
-const HUE_RESTART_THEMES = new Set(['grid']);
-
 const flags = readFlags(location.search, matchMedia('(prefers-reduced-motion: reduce)').matches);
 applyFlags(document.documentElement, flags);
 
@@ -87,8 +78,6 @@ const cube = scene.querySelector('.cube');
 // geometry is all in cube.css.
 const faces = [null, ...cube.querySelectorAll('.cube__face')]; // faces[1..6]
 
-const backdrop = cube.querySelector('.lofi--bg');
-if (backdrop) fitBackdropTiles(backdrop);
 randomizeFlicker(cube.querySelectorAll('.texture__flicker'));
 
 // --- State --------------------------------------------------------------
@@ -101,66 +90,10 @@ const state = {
   drag: null, // the current drag, if any
   suppressClick: false, // the last gesture was a drag, not a tap
   targetFace: null, // face being turned to after a hash change
-  ring: { axis: 'y', angles: new Map() }, // laid-out faces: face -> angle
   auto: { timer: 0, moves: [], active: false, start: 0, wait: 0 },
 };
 
-// --- Stage: layout and lighting ---------------------------------------
-
-function normalise(v) {
-  const m = Math.hypot(...v);
-  return v.map((c) => c / m);
-}
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-// A rotation about one axis, as a DOMMatrix (same conventions as CSS).
-const rotation = (axis, deg) =>
-  axis === 'x'
-    ? new DOMMatrix().rotateAxisAngle(1, 0, 0, deg)
-    : new DOMMatrix().rotateAxisAngle(0, 1, 0, deg);
-
-// Shade face n, whose orientation (from facing the viewer) is the rotation
-// matrix m: dark bevel edges by how much each edge faces the light, and a
-// whole-face tone relative to how lit it is when facing the viewer.
-function lightFace(n, m) {
-  const dir = (x, y, z) => {
-    const p = m.transformPoint(new DOMPoint(x, y, z));
-    return [p.x, p.y, p.z];
-  };
-  const lx = dot(LIGHT, dir(1, 0, 0));
-  const ly = dot(LIGHT, dir(0, 1, 0));
-  const edges = [
-    ['to right', -lx], // left edge
-    ['to bottom', -ly], // top edge
-    ['to left', lx], // right edge
-    ['to top', ly], // bottom edge
-  ];
-  const layers = edges.map(([to, facing]) => {
-    const a = facing > 0 ? facing * BEVEL_LIT : -facing * BEVEL_SHADOW;
-    return `linear-gradient(${to}, rgba(0,0,0,${a.toFixed(3)}) 0, rgba(0,0,0,${(a * 0.35).toFixed(3)}) ${BEVEL_PX * 0.4}px, rgba(0,0,0,0) ${BEVEL_PX}px)`;
-  });
-  const rest = LIGHT[2];
-  const d = Math.max(0, dot(LIGHT, dir(0, 0, 1))) - rest;
-  const tone =
-    d < 0
-      ? `rgba(0,0,0,${((-d / rest) * FACE_SHADOW).toFixed(3)})`
-      : `rgba(255,255,255,${(d * FACE_GLOW).toFixed(3)})`;
-  faces[n].querySelector('.cube__shade').style.background = `${layers.join(',')}, ${tone}`;
-}
-
-function lightRing(angle) {
-  for (const [n, a] of state.ring.angles) lightFace(n, rotation(state.ring.axis, a + angle));
-}
-
-// Hidden faces restart their CSS animations when shown. Pin the hue tint
-// to the page clock so faces stay in phase. Must run after showing.
-function syncHue(face) {
-  const hue = face.querySelector('.huerotate'); // not every face has one
-  if (!hue || HUE_RESTART_THEMES.has(face.dataset.theme)) return;
-  for (const anim of hue.getAnimations()) {
-    if (anim.animationName.startsWith('hue-')) anim.currentTime = document.timeline.currentTime;
-  }
-}
+// --- Stage: positions (cube.css does the geometry and lighting) ----------
 
 // Position the cube: `axis` on the cube ('x', 'y', 'intro', or null at
 // rest) and a slot for each face to show (face -> slot); the rest are
@@ -171,31 +104,20 @@ function place(axis, slots) {
   else delete cube.dataset.axis;
   for (let n = 1; n <= 6; n++) {
     const face = faces[n];
-    const shown = face.dataset.slot !== undefined;
     if (slots.has(n)) face.dataset.slot = slots.get(n);
     else delete face.dataset.slot;
     face.inert = n !== state.die.front;
-    if (slots.has(n) && !shown) syncHue(face);
   }
 }
 
 function layoutRest() {
   place(null, new Map([[state.die.front, 'front']]));
-  state.ring.angles = new Map([[state.die.front, 0]]);
-  lightRing(0);
 }
 
 // Lay out the four faces around `axis` for a turn.
 function layoutRing(axis) {
   const { front, top, right } = state.die;
   const turnFace = axis === 'x' ? top : right; // the face at +90deg
-  state.ring.axis = axis;
-  state.ring.angles = new Map([
-    [front, 0],
-    [turnFace, 90],
-    [opposite(front), 180],
-    [opposite(turnFace), -90],
-  ]);
   place(
     axis,
     new Map([
@@ -214,7 +136,6 @@ function setAngle(_axis, angle, velocity = 0) {
   const s = flags.reduced ? 0 : Math.min(STRETCH_MAX, Math.abs(velocity) * STRETCH);
   cube.style.setProperty('--angle', `${angle}deg`);
   cube.style.setProperty('--stretch', s.toFixed(4));
-  lightRing(angle);
 }
 
 // --- Turning ------------------------------------------------------------
@@ -420,15 +341,9 @@ window.addEventListener('keydown', (e) => {
 
 // --- Intro: the chosen face rolls in diagonally from the top right --------
 // It opens tilted 35deg along the diagonal (its left and bottom neighbours
-// showing), rolls down-left onto the screen in 0.35s easing in, then a
-// spring takes over with part of that speed so it swings a little past and
-// settles. Skipped with reduced motion.
-
-const INTRO_ANGLE = 35; // total tilt along the diagonal
-const INTRO_MS = 350;
-const INTRO_BOUNCE = 0.4; // share of the arrival speed carried into the bounce
-const SPRING_INTRO = spring(0.014, 0.65); // quicker than a normal turn
-const easeIn = (t) => t * t;
+// showing), rolls down-left onto the screen easing in, swings a little past
+// and settles: a CSS animation (cube.css, intro-roll). Skipped with reduced
+// motion.
 
 // Turning about both axes at once shows three faces: front, left and
 // bottom, laid out as a solid box by cube.css (data-axis="intro"). The
@@ -444,43 +359,28 @@ function layoutIntro() {
       [opposite(top), 'intro-bottom'],
     ]),
   );
-  state.ring.angles = new Map(); // lighting is done by setIntroTilt
 }
 
-// Tilt `deg` along the diagonal: positive pushes the front face toward the
-// top right (cube.css applies it to both axes).
-function setIntroTilt(deg) {
-  const { front, top, right } = state.die;
-  const a = deg / Math.SQRT2;
-  cube.style.setProperty('--angle', `${deg}deg`);
-  const base = new DOMMatrix().rotateAxisAngle(1, 0, 0, a).rotateAxisAngle(0, 1, 0, a);
-  lightFace(front, base);
-  lightFace(opposite(right), base.rotateAxisAngle(0, 1, 0, -90));
-  lightFace(opposite(top), base.rotateAxisAngle(1, 0, 0, -90));
-}
-
+// The layout starts the CSS animation; when it ends, settle on the face.
+// A fallback timer covers a missed animationend (e.g. animations off).
 function playIntro() {
   state.busy = true; // no dragging until the intro has settled
-  layoutIntro();
-  setIntroTilt(INTRO_ANGLE);
+  let finished = false;
   const done = () => {
+    if (finished) return;
+    finished = true;
+    cube.removeEventListener('animationend', onEnd);
+    clearTimeout(fallback);
     layoutRest();
     state.busy = false;
     writeHash();
   };
-  let t0 = null;
-  const step = (now) => {
-    t0 ??= now;
-    const t = (now - t0) / INTRO_MS;
-    if (t >= 1) {
-      // Speed at the end of the ease-in A(1 - t^2): -2A / INTRO_MS deg/ms.
-      const arrival = (-2 * INTRO_ANGLE) / INTRO_MS;
-      return runSpring(0, arrival * INTRO_BOUNCE, 0, SPRING_INTRO, setIntroTilt, done);
-    }
-    setIntroTilt(INTRO_ANGLE * (1 - easeIn(t)));
-    requestAnimationFrame(step);
+  const onEnd = (e) => {
+    if (e.target === cube && e.animationName === 'intro-roll') done();
   };
-  requestAnimationFrame(step);
+  cube.addEventListener('animationend', onEnd);
+  const fallback = setTimeout(done, 2000);
+  layoutIntro();
 }
 
 // --- Start ------------------------------------------------------------------
@@ -493,8 +393,6 @@ const initial = faceFromHash() ?? 1 + Math.floor(Math.random() * 6);
 state.die = turnAll(state.die, pathTo(state.die, initial));
 layoutRest();
 writeHash();
-// The first face's animation may (re)start after this script runs.
-requestAnimationFrame(() => requestAnimationFrame(() => syncHue(faces[state.die.front])));
 
 if (!flags.reduced) playIntro();
 scheduleAuto(randomAutoDelay());

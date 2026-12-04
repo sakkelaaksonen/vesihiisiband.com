@@ -119,6 +119,9 @@
   */
   .cube__face {
     --slot-angle: 0deg; /* see "Turning" below */
+    /* The cube's turn (registered, not inherited), passed on explicitly to
+       the face and its shade only, for the lighting. */
+    --angle: inherit;
     position: absolute;
     inset: 0;
     width: 100%;
@@ -128,15 +131,6 @@
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
     background-color: var(--bg);
-  }
-
-  /* Dark bevel edges and whole-face light tone; cube.js sets the background
-     from the face's angle to the light. */
-  .cube__shade {
-    position: absolute;
-    inset: 0;
-    z-index: 5;
-    pointer-events: none;
   }
 
   /*
@@ -202,6 +196,48 @@
   .cube[data-axis="intro"] {
     transform: translateZ(-50vw) rotateX(calc(var(--angle) * 0.70711))
       rotateY(calc(var(--angle) * 0.70711));
+    /* The roll: 35deg to 0 with an ease-in, then a spring overshoot (~2.6deg)
+       and settle, sampled into one easing by build/intro-easing.js (edit and
+       re-run that to retune). cube.js ends the intro on animationend. */
+    /* 660ms, 34 points (build/intro-easing.js) */
+    animation: intro-roll 660ms
+      linear(
+        0 0%,
+        0.0033 3%,
+        0.0131 6.1%,
+        0.0294 9.1%,
+        0.0522 12.1%,
+        0.0816 15.2%,
+        0.1176 18.2%,
+        0.16 21.2%,
+        0.209 24.2%,
+        0.2645 27.3%,
+        0.3265 30.3%,
+        0.3951 33.3%,
+        0.4702 36.4%,
+        0.5518 39.4%,
+        0.64 42.4%,
+        0.7347 45.5%,
+        0.8359 48.5%,
+        0.9437 51.5%,
+        1 54.5%,
+        1.0362 57.6%,
+        1.0585 60.6%,
+        1.0699 63.6%,
+        1.073 66.7%,
+        1.0702 69.7%,
+        1.0635 72.7%,
+        1.0547 75.8%,
+        1.045 78.8%,
+        1.0353 81.8%,
+        1.0262 84.8%,
+        1.0183 87.9%,
+        1.0116 90.9%,
+        1.0063 93.9%,
+        1.0022 97%,
+        1 100%
+      )
+      both;
   }
 
   .cube[data-axis="intro"] > .cube__face[data-slot="front"] {
@@ -216,6 +252,108 @@
     transform: rotateX(-90deg) translateZ(50dvh) scaleY(var(--intro-squash, 1));
   }
 
+  /*
+    Lighting (.cube__shade, on top of each face): dark bevel edges and a
+    whole-face tone, from the face's angle to a light at the upper left,
+    mostly in front. All in CSS from --angle and the face's slot.
+
+    (--lx, --ly, --ln) is the light direction in the face's own axes: along
+    its x (right), y (down) and normal (toward the viewer). That's the light
+    vector L rotated back by the face's rotation. At rest it's L itself.
+    - Each edge darkens by how much the light points out through it
+      (facing): max(facing * 0.35, -facing * 0.6), so edges toward the
+      light get up to 35% black, edges away from it up to 60%. 22px bands.
+    - The face darkens (up to 60%) as it turns from the light and brightens
+      (up to 40% white) as it turns toward it, relative to facing the
+      viewer (ln = Lz).
+  */
+  .cube__shade {
+    --angle: inherit; /* the cube's turn, passed on by the face */
+    /* L = normalise(-0.35, -0.45, 0.82) */
+    --Lx: -0.350456;
+    --Ly: -0.450586;
+    --Lz: 0.821069;
+    /* Left/right turns (and rest): rotate L by -a about the vertical axis. */
+    --a: calc(var(--angle) + var(--slot-angle));
+    --lx: calc(var(--Lx) * cos(var(--a)) - var(--Lz) * sin(var(--a)));
+    --ly: var(--Ly);
+    --ln: calc(var(--Lx) * sin(var(--a)) + var(--Lz) * cos(var(--a)));
+    /* Edge darkness (left, top, right, bottom) and face tone. */
+    --edge-l: max(calc(-0.35 * var(--lx)), calc(0.6 * var(--lx)));
+    --edge-t: max(calc(-0.35 * var(--ly)), calc(0.6 * var(--ly)));
+    --edge-r: max(calc(0.35 * var(--lx)), calc(-0.6 * var(--lx)));
+    --edge-b: max(calc(0.35 * var(--ly)), calc(-0.6 * var(--ly)));
+    --tone: calc(max(0, var(--ln)) - var(--Lz));
+    --shadow: max(0, calc(var(--tone) / var(--Lz) * -0.6));
+    --glow: max(0, calc(var(--tone) * 0.4));
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        to right,
+        rgb(0 0 0 / var(--edge-l)) 0,
+        rgb(0 0 0 / calc(var(--edge-l) * 0.35)) 8.8px,
+        rgb(0 0 0 / 0) 22px
+      ),
+      linear-gradient(
+        to bottom,
+        rgb(0 0 0 / var(--edge-t)) 0,
+        rgb(0 0 0 / calc(var(--edge-t) * 0.35)) 8.8px,
+        rgb(0 0 0 / 0) 22px
+      ),
+      linear-gradient(
+        to left,
+        rgb(0 0 0 / var(--edge-r)) 0,
+        rgb(0 0 0 / calc(var(--edge-r) * 0.35)) 8.8px,
+        rgb(0 0 0 / 0) 22px
+      ),
+      linear-gradient(
+        to top,
+        rgb(0 0 0 / var(--edge-b)) 0,
+        rgb(0 0 0 / calc(var(--edge-b) * 0.35)) 8.8px,
+        rgb(0 0 0 / 0) 22px
+      ),
+      linear-gradient(rgb(0 0 0 / var(--shadow)), rgb(0 0 0 / var(--shadow))),
+      linear-gradient(rgb(255 255 255 / var(--glow)), rgb(255 255 255 / var(--glow)));
+  }
+
+  /* At rest the cube isn't turned, whatever --angle was left at. */
+  .cube:not([data-axis]) .cube__shade {
+    --a: 0deg;
+  }
+
+  /* Up/down turns: rotate L by -a about the horizontal axis. */
+  .cube[data-axis="x"] .cube__shade {
+    --lx: var(--Lx);
+    --ly: calc(var(--Ly) * cos(var(--a)) + var(--Lz) * sin(var(--a)));
+    --ln: calc(var(--Lz) * cos(var(--a)) - var(--Ly) * sin(var(--a)));
+  }
+
+  /* Intro: the cube is turned by b about x, then b about y (b = tilt /
+     sqrt 2), so rotate L back by -b about x (L1), then -b about y (L2);
+     the left and bottom faces add their own quarter turn. */
+  .cube[data-axis="intro"] .cube__shade {
+    --b: calc(var(--angle) * 0.70711);
+    --l1y: calc(var(--Ly) * cos(var(--b)) + var(--Lz) * sin(var(--b)));
+    --l1z: calc(var(--Lz) * cos(var(--b)) - var(--Ly) * sin(var(--b)));
+    --l2x: calc(var(--Lx) * cos(var(--b)) - var(--l1z) * sin(var(--b)));
+    --l2z: calc(var(--Lx) * sin(var(--b)) + var(--l1z) * cos(var(--b)));
+    --lx: var(--l2x);
+    --ly: var(--l1y);
+    --ln: var(--l2z);
+  }
+
+  .cube[data-axis="intro"] .cube__face[data-slot="intro-left"] .cube__shade {
+    --lx: var(--l2z);
+    --ln: calc(-1 * var(--l2x));
+  }
+
+  .cube[data-axis="intro"] .cube__face[data-slot="intro-bottom"] .cube__shade {
+    --ly: calc(-1 * var(--l2z));
+    --ln: var(--l1y);
+  }
 }
 
 @keyframes cube-fade {
@@ -228,14 +366,22 @@
   }
 }
 
+/* The intro roll's tilt (the easing on .cube[data-axis="intro"]). */
+@keyframes intro-roll {
+  from {
+    --angle: 35deg;
+  }
+  to {
+    --angle: 0deg;
+  }
+}
+
 /* === 3. Layers shared by every face ==================================== */
 
 @layer shared {
-  /* Hue tint (.huerotate, styled in main.css): a full hue cycle and back,
-     100s each way, starting from each theme's --hue-offset so neighbouring
-     faces keep distinct colours. cube.js keeps the faces in phase. */
+  /* Hue tint (.huerotate, styled in main.css): slowly round the colour wheel. */
   .cube__face .huerotate {
-    animation: hue-cycle 100s infinite alternate;
+    animation: hue 100s linear infinite;
   }
 
   /*
@@ -295,17 +441,9 @@
   }
 }
 
-@keyframes hue-cycle {
-  0% {
-    filter: hue-rotate(var(--hue-offset, 0deg));
-  }
-
-  50% {
-    filter: hue-rotate(calc(var(--hue-offset, 0deg) + 359deg));
-  }
-
+@keyframes hue {
   to {
-    filter: hue-rotate(var(--hue-offset, 0deg));
+    filter: hue-rotate(360deg);
   }
 }
 
@@ -510,10 +648,6 @@
 /* --- logo: the greensun logo, the rotating star and the starfield ------ */
 
 @layer themes {
-  .cube__face[data-theme="logo"] {
-    --hue-offset: 0deg;
-  }
-
   /* The rotating star's picture (only this face has the star, see
      build/faces.js). A CSS background: the face loads it only when shown. */
   .cube__face[data-theme="logo"] .star__spin {
@@ -574,18 +708,11 @@
    The artwork has the Vesihiisi logo in its centre, so the greensun logo
    is left off. See "Framed picture" in section 4. */
 
-@layer themes {
-  .cube__face[data-theme="toad"] {
-    --hue-offset: 60deg;
-  }
-}
-
 /* --- thundra: the Thundra artwork, panning, with the starfield ---------
    The artwork has its own band logo. See "Panning picture" in section 4. */
 
 @layer themes {
   .cube__face[data-theme="thundra"] {
-    --hue-offset: 120deg;
     --pan-img: url("./img/thundra-logo.jpg");
     --pan-ratio: calc(2048 / 1026);
   }
@@ -603,14 +730,6 @@
 
   .cube__face[data-theme="dozen"] .texture__grain {
     filter: sepia(1) saturate(5) hue-rotate(-35deg); /* red grain */
-  }
-
-  /* Hue tint: start from blue and swing the short way round through cyan
-     and green to a green-yellow peak, never reaching yellow. Angles are for
-     the base `green` layer: 130deg -> hue ~240 (blue), -30deg -> hue ~90
-     (chartreuse); yellow would be at about -50deg. */
-  .cube__face[data-theme="dozen"] .huerotate {
-    animation-name: hue-dozen;
   }
 
   /*
@@ -672,20 +791,6 @@
   }
 }
 
-@keyframes hue-dozen {
-  0% {
-    filter: hue-rotate(130deg);
-  }
-
-  50% {
-    filter: hue-rotate(-30deg);
-  }
-
-  to {
-    filter: hue-rotate(130deg);
-  }
-}
-
 /* Per-segment easing: out of an edge fast, easing into the centre; out of
    the centre gently, speeding up into the edge. (Played in reverse on the
    way back, which mirrors it the same way.) */
@@ -744,7 +849,7 @@
     --photo-w: 960;
     --photo-h: 769;
     --photo-pos: center 35%;
-    --dot-base: 7px; /* halftone dot size (cube.js fine-tunes the backdrop's) */
+    --dot-base: 7px; /* halftone dot size */
     --ink: #0f1d12; /* shadows / halftone dots: green-black */
     --paper: #e9e1c9; /* highlights / halftone paper: bone */
     position: absolute;
@@ -824,8 +929,8 @@
 
   .lofi__dots {
     background:
-      radial-gradient(closest-side, rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5)) 0 0 /
-      var(--dot, var(--dot-base)) var(--dot, var(--dot-base)),
+      radial-gradient(closest-side, rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5)) 0 0 / var(--dot-base)
+      var(--dot-base),
       var(--photo) var(--photo-pos) / var(--photo-size, cover) var(--photo-repeat, no-repeat);
     filter: grayscale(1) blur(0.5px) contrast(12);
     mix-blend-mode: screen;
@@ -845,8 +950,8 @@
 
     It scrolls slowly forever, right to left (one tile per 1200s) and
     downwards (one tile per 5000s), on screen: the photo tiles in both
-    directions, one tile = the face width x the photo's height at that
-    width (--tile-h). The tiled layers are twice the face width, and cover
+    directions, one tile ~ the face width x the photo's height at that
+    width (--tile-w x --tile-h). The tiled layers are two tiles wide, and cover
     the visible middle third of the box plus two tile heights, so they can
     slide one tile each way and loop seamlessly. Transform and translate
     only, so the halftone filters aren't redrawn every frame. The backdrop
@@ -855,20 +960,25 @@
   */
   .lofi.lofi--bg {
     --photo-pos: 0 50%;
-    /* Tile: face width x --tile-h. cube.js (js/effects.js) sets --tile-h
-       (~ the photo's height at that width) and --dot (~ --dot-base) so a
-       whole number of halftone dots fits each way; otherwise the dots
-       would jump when a loop wraps. The fallback is the plain photo
-       height. */
-    --tile-h: calc(100vw * var(--photo-h) / var(--photo-w));
-    --photo-size: 50% var(--tile-h);
+    /* Tile: about the face width x the photo's height at that width, both
+       rounded to whole halftone dots, so the dot grid repeats with the
+       tile and the scroll loops seamlessly (otherwise the dots would jump
+       when a loop wraps). A <1% stretch of the photo at most. */
+    --tile-w: round(nearest, 100vw, var(--dot-base));
+    --tile-h: round(
+      nearest,
+      calc(var(--tile-w) * var(--photo-h) / var(--photo-w)),
+      var(--dot-base)
+    );
+    --photo-size: var(--tile-w) var(--tile-h);
     --photo-repeat: repeat;
     transform: rotate(180deg) scale(3);
     transform-origin: center;
   }
 
   .lofi--bg > :is(.lofi__duo, .lofi__halftone) {
-    right: -100%; /* twice the face width */
+    right: auto;
+    width: calc(2 * var(--tile-w)); /* two tiles: slides one, then loops */
     top: calc(100% / 3 - var(--tile-h));
     bottom: auto;
     height: calc(100% / 3 + 2 * var(--tile-h));
@@ -901,7 +1011,7 @@
 
 @keyframes lofi-bg-scroll {
   from {
-    transform: translateX(-50%);
+    transform: translateX(calc(-1 * var(--tile-w)));
   }
   to {
     transform: translateX(0);
@@ -923,13 +1033,6 @@
    the mist (src/partials/mist.html). */
 
 @layer themes {
-  /* Starts from blue (130deg on the base green, like dozen) and sweeps the
-     full wheel. It isn't pinned to the shared hue clock (cube.js), so it
-     starts from blue each time it comes into view. */
-  .cube__face[data-theme="grid"] {
-    --hue-offset: 130deg;
-  }
-
   /* The sphere, under the mist. z-index -2 puts it beneath the mist, so
      when the mist's clear zone closes the blur really covers it (the mist
      is partly transparent, so it still glimmers through); it stays above
