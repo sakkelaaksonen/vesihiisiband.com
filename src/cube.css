@@ -3,9 +3,10 @@
   with its own picture and effects, turned by drag, keys, links or the
   auto-rotator (cube.js).
 
-  Faces are styled by theme (data-theme), not by their die number: the
-  list in index.html (.cube data-themes) decides which theme sits on which
-  face. Sections:
+  Faces are styled by theme (data-theme), not by their die number:
+  build/faces.js decides which theme sits on which face, and gives each
+  face only the layers it uses (starfield, star, hue tint, extras), so no
+  CSS is needed to hide layers. Sections:
     1. Settings
     2. Scene, cube and faces            (layer base)
     3. Layers shared by every face      (layer shared)
@@ -48,6 +49,21 @@
   initial-value: 2;
 }
 
+/* The cube's turn, written by cube.js every frame while it moves: the
+   angle, and the squash-and-stretch with speed. Not inherited, so changing
+   them restyles only the cube, not every face's contents. */
+@property --angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --stretch {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 /* === 2. Scene, cube and faces ========================================== */
 
 @layer base {
@@ -59,6 +75,7 @@
     user-select: none;
     -webkit-user-select: none;
     cursor: grab;
+    perspective: calc(max(100vw, 100dvh) * 1.5);
   }
 
   .cube-scene.is-dragging {
@@ -101,6 +118,7 @@
     Android's compositor drew parts of a face as separate planes.
   */
   .cube__face {
+    --slot-angle: 0deg; /* see "Turning" below */
     position: absolute;
     inset: 0;
     width: 100%;
@@ -120,6 +138,84 @@
     z-index: 5;
     pointer-events: none;
   }
+
+  /*
+    Turning (cube.js sets the attributes and --angle / --stretch):
+    - data-axis on the cube: "y" (left/right) or "x" (up/down) while
+      turning, "intro" for the load roll-in, none at rest.
+    - data-slot on each face shown: "front" at rest; while turning the four
+      faces around the axis are front (0deg), turn (+90deg), back (180deg)
+      and anti (-90deg). Faces without a slot are hidden.
+    Each face fills the screen, so the solid isn't a literal cube: turning
+    left/right, the faces sit at depth = half the screen width; up/down, at
+    half its height. At rest nothing is transformed.
+  */
+  .cube__face:not([data-slot]) {
+    display: none;
+  }
+
+  .cube {
+    --depth: 50vw;
+  }
+
+  .cube[data-axis="x"] {
+    --depth: 50dvh;
+  }
+
+  .cube__face[data-slot="turn"] {
+    --slot-angle: 90deg;
+  }
+
+  .cube__face[data-slot="back"] {
+    --slot-angle: 180deg;
+  }
+
+  .cube__face[data-slot="anti"] {
+    --slot-angle: -90deg;
+  }
+
+  /* Stretch along the direction of travel, squeeze across it (roughly
+     constant area). */
+  .cube[data-axis="y"] {
+    transform: scale(calc(1 + var(--stretch)), calc(1 - var(--stretch) / 2))
+      translateZ(calc(-1 * var(--depth))) rotateY(var(--angle));
+  }
+
+  .cube[data-axis="x"] {
+    transform: scale(calc(1 - var(--stretch) / 2), calc(1 + var(--stretch)))
+      translateZ(calc(-1 * var(--depth))) rotateX(var(--angle));
+  }
+
+  .cube[data-axis="y"] > .cube__face {
+    transform: rotateY(var(--slot-angle)) translateZ(var(--depth));
+  }
+
+  .cube[data-axis="x"] > .cube__face {
+    transform: rotateX(var(--slot-angle)) translateZ(var(--depth));
+  }
+
+  /* Intro: turning about both axes at once shows three faces, so the cube
+     is a solid box W x H x W: front, left (W x H, depth W) and bottom
+     (stretched from H to W deep by --intro-squash, set by cube.js).
+     --angle is the tilt along the diagonal; positive pushes the front face
+     toward the top right. */
+  .cube[data-axis="intro"] {
+    transform: translateZ(-50vw) rotateX(calc(var(--angle) * 0.70711))
+      rotateY(calc(var(--angle) * 0.70711));
+  }
+
+  .cube[data-axis="intro"] > .cube__face[data-slot="front"] {
+    transform: translateZ(50vw);
+  }
+
+  .cube__face[data-slot="intro-left"] {
+    transform: rotateY(-90deg) translateZ(50vw);
+  }
+
+  .cube__face[data-slot="intro-bottom"] {
+    transform: rotateX(-90deg) translateZ(50dvh) scaleY(var(--intro-squash, 1));
+  }
+
 }
 
 @keyframes cube-fade {
@@ -140,12 +236,6 @@
      faces keep distinct colours. cube.js keeps the faces in phase. */
   .cube__face .huerotate {
     animation: hue-cycle 100s infinite alternate;
-  }
-
-  /* The rotating Grünbaum star (main.css) is off unless a theme shows it
-     (logo); hidden, its background picture is never downloaded. */
-  .star {
-    display: none;
   }
 
   /*
@@ -424,12 +514,8 @@
     --hue-offset: 0deg;
   }
 
-  /* The rotating star: only this theme shows it, so only this face loads
-     its picture. */
-  .cube__face[data-theme="logo"] .star {
-    display: grid;
-  }
-
+  /* The rotating star's picture (only this face has the star, see
+     build/faces.js). A CSS background: the face loads it only when shown. */
   .cube__face[data-theme="logo"] .star__spin {
     background-image: url("./img/grumbaum-rigby.gif");
   }
@@ -492,10 +578,6 @@
   .cube__face[data-theme="toad"] {
     --hue-offset: 60deg;
   }
-
-  .cube__face[data-theme="toad"] .space__container {
-    display: none;
-  }
 }
 
 /* --- thundra: the Thundra artwork, panning, with the starfield ---------
@@ -517,10 +599,6 @@
     --pan-img: url("./img/dozen-red.jpg");
     --pan-ratio: calc(2048 / 1462);
     background-color: var(--dozen-red); /* continues the poster below it */
-  }
-
-  .cube__face[data-theme="dozen"] .space__container {
-    display: none;
   }
 
   .cube__face[data-theme="dozen"] .texture__grain {
@@ -646,9 +724,9 @@
 }
 
 /* --- portrait: the band photo with a lofi treatment --------------------
-   The .lofi layers come from index.html template "extras-portrait". The
-   photo alternates between a duotone and a halftone rendering (slow
-   crossfade); the duotone colours replace the hue tint on this face.
+   The .lofi layers come from src/partials/portrait.html. The photo
+   alternates between a duotone and a halftone rendering (slow crossfade);
+   the duotone colours replace the hue tint (this face has no hue layer).
 
    The halftone backdrop (.lofi--bg) always shows above and below the
    photo:
@@ -659,11 +737,6 @@
      clean edge, so the sides stay full. */
 
 @layer themes {
-  .cube__face[data-theme="portrait"] .huerotate,
-  .cube__face[data-theme="portrait"] .space__container {
-    display: none;
-  }
-
   .lofi {
     --photo: url("./img/portrait.jpg");
     /* The photo's size (also read by cube.js for the backdrop tiles; media
@@ -765,7 +838,7 @@
   }
 
   /*
-    The backdrop (.lofi--bg, before the photo in the template): fills the
+    The backdrop (.lofi--bg, before the photo in the partial): fills the
     face around the photo box. Same duotone + halftone treatment, but
     static at 85% halftone, turned upside down and zoomed 300% from the
     centre, so its dots are coarse too.
@@ -847,7 +920,7 @@
 /* --- grid: the hiisigrid sphere inside a pulsing, roaming mist ---------
    Builds on "Framed picture" in section 4: the sphere is the framed
    picture, but stays put and smaller, and the blurred ring is replaced by
-   the mist (index.html template "extras-grid"). */
+   the mist (src/partials/mist.html). */
 
 @layer themes {
   /* Starts from blue (130deg on the base green, like dozen) and sweeps the
@@ -1081,6 +1154,13 @@
       65% 100%,
       65% 0
     );
+  }
+
+  /* Screen-reader label for the current state: "Pause" while playing,
+     "Play" while paused. */
+  .auto-on .autoplay__label--play,
+  :root:not(.auto-on) .autoplay__label--pause {
+    display: none;
   }
 
   /*

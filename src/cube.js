@@ -1,7 +1,7 @@
 /*
   The cube: drag/swipe, arrow keys, #1-#6 links or the auto-rotator turn
   between six faces, numbered like a die (opposites sum to 7). Faces are
-  styled by theme (index.html .cube data-themes, cube.css).
+  generated at build time (build/faces.js) and styled by theme (cube.css).
 
   Each face fills the viewport, so the solid isn't a literal cube: when a
   horizontal rotation starts, the four faces around the Y axis are laid out
@@ -82,24 +82,10 @@ applyFlags(document.documentElement, flags);
 const scene = document.querySelector('.cube-scene');
 const cube = scene.querySelector('.cube');
 
-// Build faces 2-6 as copies of face 1, and give each its theme from the
-// list in index.html (in die order). Then add each theme's extra layers
-// from <template id="extras-THEME">.
-const themes = cube.dataset.themes.split(/\s+/);
-const faces = [null]; // faces[1..6]
-faces[1] = cube.querySelector('.cube__face');
-for (let n = 2; n <= 6; n++) {
-  const face = faces[1].cloneNode(true);
-  face.dataset.face = String(n);
-  face.querySelector('.cube__debug').textContent = String(n);
-  cube.appendChild(face);
-  faces[n] = face;
-}
-for (let n = 1; n <= 6; n++) {
-  faces[n].dataset.theme = themes[n - 1];
-  const extras = document.getElementById(`extras-${themes[n - 1]}`);
-  if (extras) faces[n].prepend(extras.content.cloneNode(true));
-}
+// The six faces are static HTML (generated at build time by build/faces.js),
+// in die order. A face is shown when it has a position (data-slot); the
+// geometry is all in cube.css.
+const faces = [null, ...cube.querySelectorAll('.cube__face')]; // faces[1..6]
 
 const backdrop = cube.querySelector('.lofi--bg');
 if (backdrop) fitBackdropTiles(backdrop);
@@ -120,12 +106,6 @@ const state = {
 };
 
 // --- Stage: layout and lighting ---------------------------------------
-
-const rotateFn = (axis) => (axis === 'x' ? 'rotateX' : 'rotateY');
-const depthFor = (axis) => (axis === 'x' ? window.innerHeight : window.innerWidth) / 2;
-const setPerspective = () => {
-  scene.style.perspective = `${Math.max(window.innerWidth, window.innerHeight) * 1.5}px`;
-};
 
 function normalise(v) {
   const m = Math.hypot(...v);
@@ -173,31 +153,34 @@ function lightRing(angle) {
 }
 
 // Hidden faces restart their CSS animations when shown. Pin the hue tint
-// to the page clock so faces stay in phase. Must run after unhiding.
+// to the page clock so faces stay in phase. Must run after showing.
 function syncHue(face) {
-  if (HUE_RESTART_THEMES.has(face.dataset.theme)) return;
-  for (const anim of face.querySelector('.huerotate').getAnimations()) {
+  const hue = face.querySelector('.huerotate'); // not every face has one
+  if (!hue || HUE_RESTART_THEMES.has(face.dataset.theme)) return;
+  for (const anim of hue.getAnimations()) {
     if (anim.animationName.startsWith('hue-')) anim.currentTime = document.timeline.currentTime;
   }
 }
 
-// Show only the faces in `placed` (face -> transform); only the front face
-// can be interacted with.
-function showOnly(placed) {
+// Position the cube: `axis` on the cube ('x', 'y', 'intro', or null at
+// rest) and a slot for each face to show (face -> slot); the rest are
+// hidden. Only the front face can be interacted with. cube.css does the
+// geometry.
+function place(axis, slots) {
+  if (axis) cube.dataset.axis = axis;
+  else delete cube.dataset.axis;
   for (let n = 1; n <= 6; n++) {
     const face = faces[n];
-    face.hidden = !placed.has(n);
+    const shown = face.dataset.slot !== undefined;
+    if (slots.has(n)) face.dataset.slot = slots.get(n);
+    else delete face.dataset.slot;
     face.inert = n !== state.die.front;
-    if (placed.has(n)) {
-      syncHue(face); // no-op for faces already in phase
-      face.style.transform = placed.get(n);
-    }
+    if (slots.has(n) && !shown) syncHue(face);
   }
 }
 
 function layoutRest() {
-  cube.style.transform = 'none';
-  showOnly(new Map([[state.die.front, 'none']]));
+  place(null, new Map([[state.die.front, 'front']]));
   state.ring.angles = new Map([[state.die.front, 0]]);
   lightRing(0);
 }
@@ -213,24 +196,24 @@ function layoutRing(axis) {
     [opposite(front), 180],
     [opposite(turnFace), -90],
   ]);
-  const d = depthFor(axis);
-  const placed = new Map();
-  for (const [n, a] of state.ring.angles) {
-    placed.set(n, `${rotateFn(axis)}(${a}deg) translateZ(${d}px)`);
-  }
-  setPerspective();
-  showOnly(placed);
+  place(
+    axis,
+    new Map([
+      [front, 'front'],
+      [turnFace, 'turn'],
+      [opposite(front), 'back'],
+      [opposite(turnFace), 'anti'],
+    ]),
+  );
   setAngle(axis, 0);
 }
 
 // Turn the laid-out ring to `angle`. `velocity` (deg/ms) drives a slight
-// stretch along the direction of travel, at roughly constant area.
-function setAngle(axis, angle, velocity = 0) {
+// stretch along the direction of travel (cube.css).
+function setAngle(_axis, angle, velocity = 0) {
   const s = flags.reduced ? 0 : Math.min(STRETCH_MAX, Math.abs(velocity) * STRETCH);
-  const [sx, sy] = axis === 'x' ? [1 - s / 2, 1 + s] : [1 + s, 1 - s / 2];
-  cube.style.transform =
-    `scale(${sx.toFixed(4)}, ${sy.toFixed(4)}) ` +
-    `translateZ(${-depthFor(axis)}px) ${rotateFn(axis)}(${angle}deg)`;
+  cube.style.setProperty('--angle', `${angle}deg`);
+  cube.style.setProperty('--stretch', s.toFixed(4));
   lightRing(angle);
 }
 
@@ -447,30 +430,29 @@ const INTRO_BOUNCE = 0.4; // share of the arrival speed carried into the bounce
 const SPRING_INTRO = spring(0.014, 0.65); // quicker than a normal turn
 const easeIn = (t) => t * t;
 
-// Turning about both axes at once shows three faces, so lay the cube out as
-// a solid box W x H x W: front, left (W x H, depth W) and bottom
-// (stretched from H to W deep).
+// Turning about both axes at once shows three faces: front, left and
+// bottom, laid out as a solid box by cube.css (data-axis="intro"). The
+// bottom face is stretched from the screen's height to its width deep.
 function layoutIntro() {
-  const W = window.innerWidth;
-  const H = window.innerHeight;
   const { front, top, right } = state.die;
-  setPerspective();
-  showOnly(
+  cube.style.setProperty('--intro-squash', String(window.innerWidth / window.innerHeight));
+  place(
+    'intro',
     new Map([
-      [front, `translateZ(${W / 2}px)`],
-      [opposite(right), `rotateY(-90deg) translateZ(${W / 2}px)`],
-      [opposite(top), `rotateX(-90deg) translateZ(${H / 2}px) scaleY(${W / H})`],
+      [front, 'front'],
+      [opposite(right), 'intro-left'],
+      [opposite(top), 'intro-bottom'],
     ]),
   );
   state.ring.angles = new Map(); // lighting is done by setIntroTilt
 }
 
-// Tilt `deg` along the diagonal: positive rotateX and rotateY push the
-// front face toward the top right.
+// Tilt `deg` along the diagonal: positive pushes the front face toward the
+// top right (cube.css applies it to both axes).
 function setIntroTilt(deg) {
   const { front, top, right } = state.die;
   const a = deg / Math.SQRT2;
-  cube.style.transform = `translateZ(${-window.innerWidth / 2}px) rotateX(${a}deg) rotateY(${a}deg)`;
+  cube.style.setProperty('--angle', `${deg}deg`);
   const base = new DOMMatrix().rotateAxisAngle(1, 0, 0, a).rotateAxisAngle(0, 1, 0, a);
   lightFace(front, base);
   lightFace(opposite(right), base.rotateAxisAngle(0, 1, 0, -90));
