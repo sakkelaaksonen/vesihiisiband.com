@@ -31,11 +31,275 @@
     <!-- For screen readers and search engines; the site itself has no text. -->
     <h1 class="visually-hidden">Vesihiisi</h1>
     <p class="visually-hidden">Organic stoner and space rock from Helsinki, from desert to space through stone and moss.</p>
-    <!-- The six faces are generated at build time (and in dev) from
-         build/faces.js, which says which theme and layers each face has,
-         and the partials in src/partials/. -->
+    <!-- The six faces, in die order 1-6 (opposite faces sum to 7). cube.css
+         styles each by its theme (data-theme). Each face has only the
+         layers it uses; order matters for stacking: background layers
+         first, then the debug badge, lighting, controls, the face's own
+         layers, and the texture on top. Faces start without a position
+         (data-slot), which hides them; cube.js gives the requested face its
+         slot once it's ready, so no face flashes up (or loads its pictures)
+         on the way to another. The controls repeat on every face, as each
+         face turns with its own. -->
     <div class="cube">
-      <!-- @faces -->
+      <section class="cube__face" data-face="1" data-theme="logo">
+        <span class="cube__debug">1</span>
+        <span class="cube__shade" aria-hidden="true"></span>
+        <!-- Auto-rotate play/pause; js/controls.js sets its link. CSS shows
+             the label for the current state (.auto-on). -->
+        <a class="control autoplay" href="?auto=0">
+          <span class="autoplay__ring" aria-hidden="true"></span>
+          <span class="autoplay__icon" aria-hidden="true"></span>
+          <span class="autoplay__label autoplay__label--pause visually-hidden">Pause auto-rotation</span>
+          <span class="autoplay__label autoplay__label--play visually-hidden">Play auto-rotation</span>
+        </a>
+        <!-- Social links: a round button left of the play button opens them
+             as round buttons further left (cube.css .social,
+             js/controls.js). The label is fixed; aria-expanded tells whether
+             the links are shown. -->
+        <nav class="social" aria-label="Vesihiisi elsewhere">
+          <button class="control social__toggle" type="button" aria-expanded="false">
+            <span class="social__icon" aria-hidden="true"></span>
+            <span class="social__plus" aria-hidden="true"></span>
+            <span class="visually-hidden">Social links</span>
+          </button>
+          <div class="social__menu">
+            <a href="https://www.facebook.com/vesihiisiband/" class="control social__link facebook">
+              <span class="visually-hidden">Facebook for gigs and other news</span>
+            </a>
+            <a href="https://open.spotify.com/artist/2J5gIGUUfM0BpQb3K5gLKv" class="control social__link spotify">
+              <span class="visually-hidden">Spotify for songs</span>
+            </a>
+            <a href="https://www.youtube.com/@vesihiisi-officialbandchan7311" class="control social__link youtube">
+              <span class="visually-hidden">YouTube for songs and random stuff</span>
+            </a>
+          </div>
+        </nav>
+        <div class="space__container">
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+        </div>
+        <div class="fullscreen huerotate">
+          <!-- The rotating star (main.css .star), tinted with the hue layer. -->
+          <div class="star" aria-hidden="true">
+            <div class="star__spin"></div>
+          </div>
+        </div>
+        <div class="texture" aria-hidden="true">
+          <div class="texture__grain"></div>
+          <div class="texture__flicker"></div>
+          <div class="texture__vignette"></div>
+        </div>
+      </section>
+
+      <section class="cube__face" data-face="2" data-theme="toad">
+        <span class="cube__debug">2</span>
+        <span class="cube__shade" aria-hidden="true"></span>
+        <a class="control autoplay" href="?auto=0">
+          <span class="autoplay__ring" aria-hidden="true"></span>
+          <span class="autoplay__icon" aria-hidden="true"></span>
+          <span class="autoplay__label autoplay__label--pause visually-hidden">Pause auto-rotation</span>
+          <span class="autoplay__label autoplay__label--play visually-hidden">Play auto-rotation</span>
+        </a>
+        <nav class="social" aria-label="Vesihiisi elsewhere">
+          <button class="control social__toggle" type="button" aria-expanded="false">
+            <span class="social__icon" aria-hidden="true"></span>
+            <span class="social__plus" aria-hidden="true"></span>
+            <span class="visually-hidden">Social links</span>
+          </button>
+          <div class="social__menu">
+            <a href="https://www.facebook.com/vesihiisiband/" class="control social__link facebook">
+              <span class="visually-hidden">Facebook for gigs and other news</span>
+            </a>
+            <a href="https://open.spotify.com/artist/2J5gIGUUfM0BpQb3K5gLKv" class="control social__link spotify">
+              <span class="visually-hidden">Spotify for songs</span>
+            </a>
+            <a href="https://www.youtube.com/@vesihiisi-officialbandchan7311" class="control social__link youtube">
+              <span class="visually-hidden">YouTube for songs and random stuff</span>
+            </a>
+          </div>
+        </nav>
+        <div class="fullscreen huerotate"></div>
+        <div class="texture" aria-hidden="true">
+          <div class="texture__grain"></div>
+          <div class="texture__flicker"></div>
+          <div class="texture__vignette"></div>
+        </div>
+      </section>
+
+      <section class="cube__face" data-face="3" data-theme="thundra">
+        <span class="cube__debug">3</span>
+        <span class="cube__shade" aria-hidden="true"></span>
+        <a class="control autoplay" href="?auto=0">
+          <span class="autoplay__ring" aria-hidden="true"></span>
+          <span class="autoplay__icon" aria-hidden="true"></span>
+          <span class="autoplay__label autoplay__label--pause visually-hidden">Pause auto-rotation</span>
+          <span class="autoplay__label autoplay__label--play visually-hidden">Play auto-rotation</span>
+        </a>
+        <nav class="social" aria-label="Vesihiisi elsewhere">
+          <button class="control social__toggle" type="button" aria-expanded="false">
+            <span class="social__icon" aria-hidden="true"></span>
+            <span class="social__plus" aria-hidden="true"></span>
+            <span class="visually-hidden">Social links</span>
+          </button>
+          <div class="social__menu">
+            <a href="https://www.facebook.com/vesihiisiband/" class="control social__link facebook">
+              <span class="visually-hidden">Facebook for gigs and other news</span>
+            </a>
+            <a href="https://open.spotify.com/artist/2J5gIGUUfM0BpQb3K5gLKv" class="control social__link spotify">
+              <span class="visually-hidden">Spotify for songs</span>
+            </a>
+            <a href="https://www.youtube.com/@vesihiisi-officialbandchan7311" class="control social__link youtube">
+              <span class="visually-hidden">YouTube for songs and random stuff</span>
+            </a>
+          </div>
+        </nav>
+        <div class="space__container">
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+        </div>
+        <div class="fullscreen huerotate"></div>
+        <div class="texture" aria-hidden="true">
+          <div class="texture__grain"></div>
+          <div class="texture__flicker"></div>
+          <div class="texture__vignette"></div>
+        </div>
+      </section>
+
+      <section class="cube__face" data-face="4" data-theme="dozen">
+        <span class="cube__debug">4</span>
+        <span class="cube__shade" aria-hidden="true"></span>
+        <a class="control autoplay" href="?auto=0">
+          <span class="autoplay__ring" aria-hidden="true"></span>
+          <span class="autoplay__icon" aria-hidden="true"></span>
+          <span class="autoplay__label autoplay__label--pause visually-hidden">Pause auto-rotation</span>
+          <span class="autoplay__label autoplay__label--play visually-hidden">Play auto-rotation</span>
+        </a>
+        <nav class="social" aria-label="Vesihiisi elsewhere">
+          <button class="control social__toggle" type="button" aria-expanded="false">
+            <span class="social__icon" aria-hidden="true"></span>
+            <span class="social__plus" aria-hidden="true"></span>
+            <span class="visually-hidden">Social links</span>
+          </button>
+          <div class="social__menu">
+            <a href="https://www.facebook.com/vesihiisiband/" class="control social__link facebook">
+              <span class="visually-hidden">Facebook for gigs and other news</span>
+            </a>
+            <a href="https://open.spotify.com/artist/2J5gIGUUfM0BpQb3K5gLKv" class="control social__link spotify">
+              <span class="visually-hidden">Spotify for songs</span>
+            </a>
+            <a href="https://www.youtube.com/@vesihiisi-officialbandchan7311" class="control social__link youtube">
+              <span class="visually-hidden">YouTube for songs and random stuff</span>
+            </a>
+          </div>
+        </nav>
+        <div class="fullscreen huerotate"></div>
+        <div class="texture" aria-hidden="true">
+          <div class="texture__grain"></div>
+          <div class="texture__flicker"></div>
+          <div class="texture__vignette"></div>
+        </div>
+      </section>
+
+      <section class="cube__face" data-face="5" data-theme="portrait">
+        <!-- The band photo's halftone backdrop (scrolls, behind) and the
+             photo itself (duotone/halftone crossfade; it replaces the hue
+             tint). Styled in cube.css .lofi. -->
+        <div class="lofi lofi--bg" aria-hidden="true">
+          <div class="lofi__duo"></div>
+          <div class="lofi__halftone">
+            <div class="lofi__dots"></div>
+          </div>
+        </div>
+        <div class="lofi" aria-hidden="true">
+          <div class="lofi__duo"></div>
+          <div class="lofi__halftone">
+            <div class="lofi__dots"></div>
+          </div>
+        </div>
+        <span class="cube__debug">5</span>
+        <span class="cube__shade" aria-hidden="true"></span>
+        <a class="control autoplay" href="?auto=0">
+          <span class="autoplay__ring" aria-hidden="true"></span>
+          <span class="autoplay__icon" aria-hidden="true"></span>
+          <span class="autoplay__label autoplay__label--pause visually-hidden">Pause auto-rotation</span>
+          <span class="autoplay__label autoplay__label--play visually-hidden">Play auto-rotation</span>
+        </a>
+        <nav class="social" aria-label="Vesihiisi elsewhere">
+          <button class="control social__toggle" type="button" aria-expanded="false">
+            <span class="social__icon" aria-hidden="true"></span>
+            <span class="social__plus" aria-hidden="true"></span>
+            <span class="visually-hidden">Social links</span>
+          </button>
+          <div class="social__menu">
+            <a href="https://www.facebook.com/vesihiisiband/" class="control social__link facebook">
+              <span class="visually-hidden">Facebook for gigs and other news</span>
+            </a>
+            <a href="https://open.spotify.com/artist/2J5gIGUUfM0BpQb3K5gLKv" class="control social__link spotify">
+              <span class="visually-hidden">Spotify for songs</span>
+            </a>
+            <a href="https://www.youtube.com/@vesihiisi-officialbandchan7311" class="control social__link youtube">
+              <span class="visually-hidden">YouTube for songs and random stuff</span>
+            </a>
+          </div>
+        </nav>
+        <div class="texture" aria-hidden="true">
+          <div class="texture__grain"></div>
+          <div class="texture__flicker"></div>
+          <div class="texture__vignette"></div>
+        </div>
+      </section>
+
+      <section class="cube__face" data-face="6" data-theme="grid">
+        <!-- The roaming mist around the sphere. Styled in cube.css .mist. -->
+        <div class="mist" aria-hidden="true">
+          <div class="mist__img"></div>
+        </div>
+        <span class="cube__debug">6</span>
+        <span class="cube__shade" aria-hidden="true"></span>
+        <a class="control autoplay" href="?auto=0">
+          <span class="autoplay__ring" aria-hidden="true"></span>
+          <span class="autoplay__icon" aria-hidden="true"></span>
+          <span class="autoplay__label autoplay__label--pause visually-hidden">Pause auto-rotation</span>
+          <span class="autoplay__label autoplay__label--play visually-hidden">Play auto-rotation</span>
+        </a>
+        <nav class="social" aria-label="Vesihiisi elsewhere">
+          <button class="control social__toggle" type="button" aria-expanded="false">
+            <span class="social__icon" aria-hidden="true"></span>
+            <span class="social__plus" aria-hidden="true"></span>
+            <span class="visually-hidden">Social links</span>
+          </button>
+          <div class="social__menu">
+            <a href="https://www.facebook.com/vesihiisiband/" class="control social__link facebook">
+              <span class="visually-hidden">Facebook for gigs and other news</span>
+            </a>
+            <a href="https://open.spotify.com/artist/2J5gIGUUfM0BpQb3K5gLKv" class="control social__link spotify">
+              <span class="visually-hidden">Spotify for songs</span>
+            </a>
+            <a href="https://www.youtube.com/@vesihiisi-officialbandchan7311" class="control social__link youtube">
+              <span class="visually-hidden">YouTube for songs and random stuff</span>
+            </a>
+          </div>
+        </nav>
+        <div class="space__container">
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+        </div>
+        <div class="fullscreen huerotate"></div>
+        <div class="texture" aria-hidden="true">
+          <div class="texture__grain"></div>
+          <div class="texture__flicker"></div>
+          <div class="texture__vignette"></div>
+        </div>
+      </section>
     </div>
   </main>
 

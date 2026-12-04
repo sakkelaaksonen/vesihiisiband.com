@@ -1,7 +1,7 @@
 /*
   The cube: drag/swipe, arrow keys, #1-#6 links or the auto-rotator turn
-  between six faces, numbered like a die (opposites sum to 7). Faces are
-  generated at build time (build/faces.js) and styled by theme (cube.css).
+  between six faces, numbered like a die (opposites sum to 7). The faces are
+  static HTML in index.html, styled by theme (cube.css).
 
   Each face fills the viewport, so the solid isn't a literal cube: when a
   horizontal rotation starts, the four faces around the Y axis are laid out
@@ -73,7 +73,7 @@ applyFlags(document.documentElement, flags);
 const scene = document.querySelector('.cube-scene');
 const cube = scene.querySelector('.cube');
 
-// The six faces are static HTML (generated at build time by build/faces.js),
+// The six faces are static HTML (index.html),
 // in die order. A face is shown when it has a position (data-slot); the
 // geometry is all in cube.css.
 const faces = [null, ...cube.querySelectorAll('.cube__face')]; // faces[1..6]

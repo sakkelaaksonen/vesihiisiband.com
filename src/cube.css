@@ -4,7 +4,7 @@
   auto-rotator (cube.js).
 
   Faces are styled by theme (data-theme), not by their die number:
-  build/faces.js decides which theme sits on which face, and gives each
+  index.html decides which theme sits on which face, and gives each
   face only the layers it uses (starfield, star, hue tint, extras), so no
   CSS is needed to hide layers. Sections:
     1. Settings
@@ -768,7 +768,7 @@
 
 @layer themes {
   /* The rotating star's picture (only this face has the star, see
-     build/faces.js). A CSS background: the face loads it only when shown. */
+     index.html). A CSS background: the face loads it only when shown. */
   .cube__face[data-theme="logo"] .star__spin {
     background-image: url("./img/grumbaum-rigby.gif");
   }
@@ -991,7 +991,7 @@
 }
 
 /* --- portrait: the band photo with a lofi treatment --------------------
-   The .lofi layers come from src/partials/portrait.html. The photo
+   The .lofi layers are in face 5's markup (index.html). The photo
    alternates between a duotone and a halftone rendering (slow crossfade);
    the duotone colours replace the hue tint (this face has no hue layer).
 
@@ -1192,7 +1192,7 @@
 /* --- grid: the hiisigrid sphere inside a pulsing, roaming mist ---------
    Builds on "Framed picture" in section 4: the sphere is the framed
    picture, but stays put and smaller, and the blurred ring is replaced by
-   the mist (src/partials/mist.html). */
+   the mist (.mist, in face 6's markup in index.html). */
 
 @layer themes {
   /* Starts from blue (130deg on the base green, like dozen) and sweeps the
