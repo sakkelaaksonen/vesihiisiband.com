@@ -20,6 +20,32 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#000400">
+  <!-- Each face's main picture (a CSS background). Not loaded as they are
+       (media="not all"); they're here so the build gives the script below
+       their final, hashed names. -->
+  <link rel="preload" as="image" href="./img/grumbaum-rigby.gif" media="not all" data-face="1">
+  <link rel="preload" as="image" href="./img/toad-slime.jpg" media="not all" data-face="2">
+  <link rel="preload" as="image" href="./img/thundra-logo.jpg" media="not all" data-face="3">
+  <link rel="preload" as="image" href="./img/dozen-red.jpg" media="not all" data-face="4">
+  <link rel="preload" as="image" href="./img/portrait.jpg" media="not all" data-face="5">
+  <link rel="preload" as="image" href="./img/hiisigrid.jpg" media="not all" data-face="6">
+  <!-- Pick the starting face now (the URL's #1-#6, or a random one) and
+       start loading its picture at once, at high priority. Otherwise the
+       browser finds it only after cube.js has shown the face. cube.js opens
+       on this face (data-start-face). -->
+  <script>
+    (() => {
+      const m = /^#([1-6])$/.exec(location.hash);
+      const n = m ? m[1] : String(1 + Math.floor(Math.random() * 6));
+      document.documentElement.dataset.startFace = n;
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'image';
+      link.href = document.querySelector(`link[data-face="${n}"]`).href;
+      link.fetchPriority = 'high';
+      document.head.append(link);
+    })();
+  </script>
   <link rel="stylesheet" href="./animations.css">
   <link rel="stylesheet" href="./main.css">
   <link rel="stylesheet" href="./cube.css">

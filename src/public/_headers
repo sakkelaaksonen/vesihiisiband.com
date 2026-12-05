@@ -1,13 +1,16 @@
 # Sevalla response headers (https://docs.sevalla.com/static-sites/headers).
 # Read on every deploy; changes apply from the next deployment.
 #
-# The build (vite.config.js) puts all CSS, JS and page images in /assets/
-# with a content hash in the name: a changed file gets a new name, so these
-# can be cached for a year without the browser ever checking again.
+# The build (vite.config.js) puts the page images (and doomed.html's CSS)
+# in /assets/ with a content hash in the name: a changed file gets a new
+# name, so these can be cached for a year without the browser ever checking
+# again.
 #
 # Everything else keeps Sevalla's defaults: HTML max-age=0 (browsers
-# recheck every load, so a release shows up straight away), other files
-# (favicons, manifest, preview image) 30 days.
+# recheck every load and get a bodiless 304 when it hasn't changed, so a
+# release shows up straight away; index.html has its CSS and JS inlined, so
+# they update with it), other files (favicons, manifest, preview image) 30
+# days.
 # Don't add overlapping rules for the same header (e.g. a /* Cache-Control):
 # Sevalla would join the values ("public, ..., public, ...").
 
