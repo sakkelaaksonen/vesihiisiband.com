@@ -12,13 +12,14 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
-const src = resolve(import.meta.dirname, 'src');
+const root = import.meta.dirname;
+const src = resolve(root, 'src');
 
 export default defineConfig({
   root: src,
   base: './',
   build: {
-    outDir: resolve(import.meta.dirname, 'dist'),
+    outDir: resolve(root, 'dist'),
     emptyOutDir: true,
     rollupOptions: {
       input: {

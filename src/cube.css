@@ -3,9 +3,10 @@
   with its own picture and effects, turned by drag, keys, links or the
   auto-rotator (cube.js).
 
-  Faces are styled by theme (data-theme), not by their die number: the
-  list in index.html (.cube data-themes) decides which theme sits on which
-  face. Sections:
+  Faces are styled by theme (data-theme), not by their die number:
+  index.html decides which theme sits on which face, and gives each
+  face only the layers it uses (starfield, star, hue tint, extras), so no
+  CSS is needed to hide layers. Sections:
     1. Settings
     2. Scene, cube and faces            (layer base)
     3. Layers shared by every face      (layer shared)
@@ -48,6 +49,126 @@
   initial-value: 2;
 }
 
+/* The cube's turn, written by cube.js every frame while it moves: the
+   angle, and the squash-and-stretch with speed. Not inherited, so changing
+   them restyles only the cube, not every face's contents. */
+@property --angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --stretch {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* The lighting's steps (.cube__shade, below). Registered, so each is
+   computed once to a value; unregistered, every var() would expand the
+   whole sin()/cos() chain again as text, on every frame of a turn. */
+@property --a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --b {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --lx {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --ly {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --ln {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --l1y {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --l1z {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --l2x {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --l2z {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --edge-l {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --edge-t {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --edge-r {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --edge-b {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --tone {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --shadow {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --glow {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --white {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 /* === 2. Scene, cube and faces ========================================== */
 
 @layer base {
@@ -59,6 +180,7 @@
     user-select: none;
     -webkit-user-select: none;
     cursor: grab;
+    perspective: calc(max(100vw, 100dvh) * 1.5);
   }
 
   .cube-scene.is-dragging {
@@ -101,6 +223,7 @@
     Android's compositor drew parts of a face as separate planes.
   */
   .cube__face {
+    --slot-angle: 0deg; /* see "Turning" below */
     position: absolute;
     inset: 0;
     width: 100%;
@@ -112,13 +235,238 @@
     background-color: var(--bg);
   }
 
-  /* Dark bevel edges and whole-face light tone; cube.js sets the background
-     from the face's angle to the light. */
+  /*
+    Turning (cube.js sets the attributes and --angle / --stretch):
+    - data-axis on the cube: "y" (left/right) or "x" (up/down) while
+      turning, "intro" for the load roll-in, none at rest.
+    - data-slot on each face shown: "front" at rest; while turning the four
+      faces around the axis are front (0deg), turn (+90deg), back (180deg)
+      and anti (-90deg). Faces without a slot are hidden.
+    Each face fills the screen, so the solid isn't a literal cube: turning
+    left/right, the faces sit at depth = half the screen width; up/down, at
+    half its height. At rest nothing is transformed.
+  */
+  .cube__face:not([data-slot]) {
+    display: none;
+  }
+
+  .cube {
+    --depth: 50vw;
+  }
+
+  .cube[data-axis="x"] {
+    --depth: 50dvh;
+  }
+
+  .cube__face[data-slot="turn"] {
+    --slot-angle: 90deg;
+  }
+
+  .cube__face[data-slot="back"] {
+    --slot-angle: 180deg;
+  }
+
+  .cube__face[data-slot="anti"] {
+    --slot-angle: -90deg;
+  }
+
+  /* Stretch along the direction of travel, squeeze across it (roughly
+     constant area). */
+  .cube[data-axis="y"] {
+    transform: scale(calc(1 + var(--stretch)), calc(1 - var(--stretch) / 2))
+      translateZ(calc(-1 * var(--depth))) rotateY(var(--angle));
+  }
+
+  .cube[data-axis="x"] {
+    transform: scale(calc(1 - var(--stretch) / 2), calc(1 + var(--stretch)))
+      translateZ(calc(-1 * var(--depth))) rotateX(var(--angle));
+  }
+
+  .cube[data-axis="y"] > .cube__face {
+    transform: rotateY(var(--slot-angle)) translateZ(var(--depth));
+  }
+
+  .cube[data-axis="x"] > .cube__face {
+    transform: rotateX(var(--slot-angle)) translateZ(var(--depth));
+  }
+
+  /* Intro: turning about both axes at once shows three faces, so the cube
+     is a solid box W x H x W: front, left (W x H, depth W) and bottom
+     (stretched from H to W deep by --intro-squash, set by cube.js).
+     --angle is the tilt along the diagonal; positive pushes the front face
+     toward the top right. */
+  .cube[data-axis="intro"] {
+    transform: translateZ(-50vw) rotateX(calc(var(--angle) * 0.70711))
+      rotateY(calc(var(--angle) * 0.70711));
+    /* The roll: 35deg to 0 with an ease-in, then a spring overshoot (~2.6deg)
+       and settle, sampled into one easing by build/intro-easing.js (edit and
+       re-run that to retune). cube.js ends the intro on animationend. */
+    /* 660ms, 34 points (build/intro-easing.js) */
+    animation: intro-roll 660ms
+      linear(
+        0 0%,
+        0.0033 3%,
+        0.0131 6.1%,
+        0.0294 9.1%,
+        0.0522 12.1%,
+        0.0816 15.2%,
+        0.1176 18.2%,
+        0.16 21.2%,
+        0.209 24.2%,
+        0.2645 27.3%,
+        0.3265 30.3%,
+        0.3951 33.3%,
+        0.4702 36.4%,
+        0.5518 39.4%,
+        0.64 42.4%,
+        0.7347 45.5%,
+        0.8359 48.5%,
+        0.9437 51.5%,
+        1 54.5%,
+        1.0362 57.6%,
+        1.0585 60.6%,
+        1.0699 63.6%,
+        1.073 66.7%,
+        1.0702 69.7%,
+        1.0635 72.7%,
+        1.0547 75.8%,
+        1.045 78.8%,
+        1.0353 81.8%,
+        1.0262 84.8%,
+        1.0183 87.9%,
+        1.0116 90.9%,
+        1.0063 93.9%,
+        1.0022 97%,
+        1 100%
+      )
+      both;
+  }
+
+  .cube[data-axis="intro"] > .cube__face[data-slot="front"] {
+    transform: translateZ(50vw);
+  }
+
+  .cube__face[data-slot="intro-left"] {
+    transform: rotateY(-90deg) translateZ(50vw);
+  }
+
+  .cube__face[data-slot="intro-bottom"] {
+    transform: rotateX(-90deg) translateZ(50dvh) scaleY(var(--intro-squash, 1));
+  }
+
+  /*
+    Lighting (.cube__shade, on top of each face): dark bevel edges and a
+    whole-face tone, from the face's angle to a light at the upper left,
+    mostly in front. All in CSS from --angle and the face's slot.
+
+    (--lx, --ly, --ln) is the light direction in the face's own axes: along
+    its x (right), y (down) and normal (toward the viewer). That's the light
+    vector L rotated back by the face's rotation. At rest it's L itself.
+    - Each edge darkens by how much the light points out through it
+      (facing): max(facing * 0.35, -facing * 0.6), so edges toward the
+      light get up to 35% black, edges away from it up to 60%. 22px bands.
+    - The face darkens (up to 60%) as it turns from the light and brightens
+      (up to 40% white) as it turns toward it, relative to facing the
+      viewer (ln = Lz).
+  */
   .cube__shade {
+    /* --angle: the cube's turn. cube.js sets it on the shades while turning;
+       in the intro (a CSS animation on the cube) the faces pass it on, below.
+       Registered, not inherited, so it stays out of the faces' other
+       elements. */
+    /* L = normalise(-0.35, -0.45, 0.82) */
+    --Lx: -0.350456;
+    --Ly: -0.450586;
+    --Lz: 0.821069;
+    /* Left/right turns (and rest): rotate L by -a about the vertical axis. */
+    --a: calc(var(--angle) + var(--slot-angle));
+    --lx: calc(var(--Lx) * cos(var(--a)) - var(--Lz) * sin(var(--a)));
+    --ly: var(--Ly);
+    --ln: calc(var(--Lx) * sin(var(--a)) + var(--Lz) * cos(var(--a)));
+    /* Edge darkness (left, top, right, bottom) and face tone. */
+    --edge-l: max(calc(-0.35 * var(--lx)), calc(0.6 * var(--lx)));
+    --edge-t: max(calc(-0.35 * var(--ly)), calc(0.6 * var(--ly)));
+    --edge-r: max(calc(0.35 * var(--lx)), calc(-0.6 * var(--lx)));
+    --edge-b: max(calc(0.35 * var(--ly)), calc(-0.6 * var(--ly)));
+    --tone: calc(max(0, var(--ln)) - var(--Lz));
+    --shadow: max(0, calc(var(--tone) / var(--Lz) * -0.6));
+    --glow: max(0, calc(var(--tone) * 0.4));
     position: absolute;
     inset: 0;
     z-index: 5;
     pointer-events: none;
+    background:
+      linear-gradient(
+        to right,
+        rgb(0 0 0 / var(--edge-l)) 0,
+        rgb(0 0 0 / calc(var(--edge-l) * 0.35)) 8.8px,
+        rgb(0 0 0 / 0) 22px
+      ),
+      linear-gradient(
+        to bottom,
+        rgb(0 0 0 / var(--edge-t)) 0,
+        rgb(0 0 0 / calc(var(--edge-t) * 0.35)) 8.8px,
+        rgb(0 0 0 / 0) 22px
+      ),
+      linear-gradient(
+        to left,
+        rgb(0 0 0 / var(--edge-r)) 0,
+        rgb(0 0 0 / calc(var(--edge-r) * 0.35)) 8.8px,
+        rgb(0 0 0 / 0) 22px
+      ),
+      linear-gradient(
+        to top,
+        rgb(0 0 0 / var(--edge-b)) 0,
+        rgb(0 0 0 / calc(var(--edge-b) * 0.35)) 8.8px,
+        rgb(0 0 0 / 0) 22px
+      );
+    /* The tone: one plain colour (cheaper to paint than a gradient), black
+       for shadow or white for glow; only one of them is ever above 0. */
+    --white: calc(255 * clamp(0, var(--glow) * 100000, 1));
+    background-color: rgb(
+      var(--white) var(--white) var(--white) /
+      calc(var(--shadow) + var(--glow))
+    );
+  }
+
+  /* At rest the cube isn't turned, whatever --angle was left at. */
+  .cube:not([data-axis]) .cube__shade {
+    --a: 0deg;
+  }
+
+  /* Up/down turns: rotate L by -a about the horizontal axis. */
+  .cube[data-axis="x"] .cube__shade {
+    --lx: var(--Lx);
+    --ly: calc(var(--Ly) * cos(var(--a)) + var(--Lz) * sin(var(--a)));
+    --ln: calc(var(--Lz) * cos(var(--a)) - var(--Ly) * sin(var(--a)));
+  }
+
+  /* Intro: the cube is turned by b about x, then b about y (b = tilt /
+     sqrt 2), so rotate L back by -b about x (L1), then -b about y (L2);
+     the left and bottom faces add their own quarter turn. */
+  .cube[data-axis="intro"] :is(.cube__face, .cube__shade) {
+    --angle: inherit;
+  }
+
+  .cube[data-axis="intro"] .cube__shade {
+    --b: calc(var(--angle) * 0.70711);
+    --l1y: calc(var(--Ly) * cos(var(--b)) + var(--Lz) * sin(var(--b)));
+    --l1z: calc(var(--Lz) * cos(var(--b)) - var(--Ly) * sin(var(--b)));
+    --l2x: calc(var(--Lx) * cos(var(--b)) - var(--l1z) * sin(var(--b)));
+    --l2z: calc(var(--Lx) * sin(var(--b)) + var(--l1z) * cos(var(--b)));
+    --lx: var(--l2x);
+    --ly: var(--l1y);
+    --ln: var(--l2z);
+  }
+
+  .cube[data-axis="intro"] .cube__face[data-slot="intro-left"] .cube__shade {
+    --lx: var(--l2z);
+    --ln: calc(-1 * var(--l2x));
+  }
+
+  .cube[data-axis="intro"] .cube__face[data-slot="intro-bottom"] .cube__shade {
+    --ly: calc(-1 * var(--l2z));
+    --ln: var(--l1y);
   }
 }
 
@@ -132,20 +480,23 @@
   }
 }
 
+/* The intro roll's tilt (the easing on .cube[data-axis="intro"]). */
+@keyframes intro-roll {
+  from {
+    --angle: 35deg;
+  }
+  to {
+    --angle: 0deg;
+  }
+}
+
 /* === 3. Layers shared by every face ==================================== */
 
 @layer shared {
-  /* Hue tint (.huerotate, styled in main.css): a full hue cycle and back,
-     100s each way, starting from each theme's --hue-offset so neighbouring
-     faces keep distinct colours. cube.js keeps the faces in phase. */
+  /* Hue tint (.huerotate, styled in main.css): slowly round the colour
+     wheel, starting from each theme's --hue-offset (set in section 5). */
   .cube__face .huerotate {
-    animation: hue-cycle 100s infinite alternate;
-  }
-
-  /* The rotating Grünbaum star (main.css) is off unless a theme shows it
-     (logo); hidden, its background picture is never downloaded. */
-  .star {
-    display: none;
+    animation: hue 50s linear infinite;
   }
 
   /*
@@ -205,17 +556,13 @@
   }
 }
 
-@keyframes hue-cycle {
-  0% {
+@keyframes hue {
+  from {
     filter: hue-rotate(var(--hue-offset, 0deg));
-  }
-
-  50% {
-    filter: hue-rotate(calc(var(--hue-offset, 0deg) + 359deg));
   }
 
   to {
-    filter: hue-rotate(var(--hue-offset, 0deg));
+    filter: hue-rotate(calc(var(--hue-offset, 0deg) + 360deg));
   }
 }
 
@@ -420,16 +767,8 @@
 /* --- logo: the greensun logo, the rotating star and the starfield ------ */
 
 @layer themes {
-  .cube__face[data-theme="logo"] {
-    --hue-offset: 0deg;
-  }
-
-  /* The rotating star: only this theme shows it, so only this face loads
-     its picture. */
-  .cube__face[data-theme="logo"] .star {
-    display: grid;
-  }
-
+  /* The rotating star's picture (only this face has the star, see
+     index.html). A CSS background: the face loads it only when shown. */
   .cube__face[data-theme="logo"] .star__spin {
     background-image: url("./img/grumbaum-rigby.gif");
   }
@@ -493,8 +832,22 @@
     --hue-offset: 60deg;
   }
 
-  .cube__face[data-theme="toad"] .space__container {
-    display: none;
+  /* Phones: start from the centre and glide out to the drift circle's
+     starting point (10% right) at the circle's own speed, 28.6 s, then
+     carry on round the circle. The circle waits at its start meanwhile
+     (the delay), and the lead-in, on transform, adds to it. */
+  @media (orientation: portrait) {
+    .cube__face[data-theme="toad"]::after {
+      animation:
+        drift-circle 180s linear 28.6s infinite both,
+        drift-lead-in 28.6s linear;
+    }
+  }
+}
+
+@keyframes drift-lead-in {
+  from {
+    transform: translateX(-10%);
   }
 }
 
@@ -519,10 +872,6 @@
     background-color: var(--dozen-red); /* continues the poster below it */
   }
 
-  .cube__face[data-theme="dozen"] .space__container {
-    display: none;
-  }
-
   .cube__face[data-theme="dozen"] .texture__grain {
     filter: sepia(1) saturate(5) hue-rotate(-35deg); /* red grain */
   }
@@ -532,7 +881,7 @@
      the base `green` layer: 130deg -> hue ~240 (blue), -30deg -> hue ~90
      (chartreuse); yellow would be at about -50deg. */
   .cube__face[data-theme="dozen"] .huerotate {
-    animation-name: hue-dozen;
+    animation: hue-dozen 50s infinite alternate;
   }
 
   /*
@@ -595,16 +944,12 @@
 }
 
 @keyframes hue-dozen {
-  0% {
+  from {
     filter: hue-rotate(130deg);
-  }
-
-  50% {
-    filter: hue-rotate(-30deg);
   }
 
   to {
-    filter: hue-rotate(130deg);
+    filter: hue-rotate(-30deg);
   }
 }
 
@@ -646,9 +991,9 @@
 }
 
 /* --- portrait: the band photo with a lofi treatment --------------------
-   The .lofi layers come from index.html template "extras-portrait". The
-   photo alternates between a duotone and a halftone rendering (slow
-   crossfade); the duotone colours replace the hue tint on this face.
+   The .lofi layers are in face 5's markup (index.html). The photo
+   alternates between a duotone and a halftone rendering (slow crossfade);
+   the duotone colours replace the hue tint (this face has no hue layer).
 
    The halftone backdrop (.lofi--bg) always shows above and below the
    photo:
@@ -659,11 +1004,6 @@
      clean edge, so the sides stay full. */
 
 @layer themes {
-  .cube__face[data-theme="portrait"] .huerotate,
-  .cube__face[data-theme="portrait"] .space__container {
-    display: none;
-  }
-
   .lofi {
     --photo: url("./img/portrait.jpg");
     /* The photo's size (also read by cube.js for the backdrop tiles; media
@@ -671,7 +1011,7 @@
     --photo-w: 960;
     --photo-h: 769;
     --photo-pos: center 35%;
-    --dot-base: 7px; /* halftone dot size (cube.js fine-tunes the backdrop's) */
+    --dot-base: 7px; /* halftone dot size */
     --ink: #0f1d12; /* shadows / halftone dots: green-black */
     --paper: #e9e1c9; /* highlights / halftone paper: bone */
     position: absolute;
@@ -751,8 +1091,8 @@
 
   .lofi__dots {
     background:
-      radial-gradient(closest-side, rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5)) 0 0 /
-      var(--dot, var(--dot-base)) var(--dot, var(--dot-base)),
+      radial-gradient(closest-side, rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5)) 0 0 / var(--dot-base)
+      var(--dot-base),
       var(--photo) var(--photo-pos) / var(--photo-size, cover) var(--photo-repeat, no-repeat);
     filter: grayscale(1) blur(0.5px) contrast(12);
     mix-blend-mode: screen;
@@ -765,15 +1105,15 @@
   }
 
   /*
-    The backdrop (.lofi--bg, before the photo in the template): fills the
+    The backdrop (.lofi--bg, before the photo in the partial): fills the
     face around the photo box. Same duotone + halftone treatment, but
     static at 85% halftone, turned upside down and zoomed 300% from the
     centre, so its dots are coarse too.
 
     It scrolls slowly forever, right to left (one tile per 1200s) and
     downwards (one tile per 5000s), on screen: the photo tiles in both
-    directions, one tile = the face width x the photo's height at that
-    width (--tile-h). The tiled layers are twice the face width, and cover
+    directions, one tile ~ the face width x the photo's height at that
+    width (--tile-w x --tile-h). The tiled layers are two tiles wide, and cover
     the visible middle third of the box plus two tile heights, so they can
     slide one tile each way and loop seamlessly. Transform and translate
     only, so the halftone filters aren't redrawn every frame. The backdrop
@@ -782,20 +1122,25 @@
   */
   .lofi.lofi--bg {
     --photo-pos: 0 50%;
-    /* Tile: face width x --tile-h. cube.js (js/effects.js) sets --tile-h
-       (~ the photo's height at that width) and --dot (~ --dot-base) so a
-       whole number of halftone dots fits each way; otherwise the dots
-       would jump when a loop wraps. The fallback is the plain photo
-       height. */
-    --tile-h: calc(100vw * var(--photo-h) / var(--photo-w));
-    --photo-size: 50% var(--tile-h);
+    /* Tile: about the face width x the photo's height at that width, both
+       rounded to whole halftone dots, so the dot grid repeats with the
+       tile and the scroll loops seamlessly (otherwise the dots would jump
+       when a loop wraps). A <1% stretch of the photo at most. */
+    --tile-w: round(nearest, 100vw, var(--dot-base));
+    --tile-h: round(
+      nearest,
+      calc(var(--tile-w) * var(--photo-h) / var(--photo-w)),
+      var(--dot-base)
+    );
+    --photo-size: var(--tile-w) var(--tile-h);
     --photo-repeat: repeat;
     transform: rotate(180deg) scale(3);
     transform-origin: center;
   }
 
   .lofi--bg > :is(.lofi__duo, .lofi__halftone) {
-    right: -100%; /* twice the face width */
+    right: auto;
+    width: calc(2 * var(--tile-w)); /* two tiles: slides one, then loops */
     top: calc(100% / 3 - var(--tile-h));
     bottom: auto;
     height: calc(100% / 3 + 2 * var(--tile-h));
@@ -828,7 +1173,7 @@
 
 @keyframes lofi-bg-scroll {
   from {
-    transform: translateX(-50%);
+    transform: translateX(calc(-1 * var(--tile-w)));
   }
   to {
     transform: translateX(0);
@@ -847,12 +1192,11 @@
 /* --- grid: the hiisigrid sphere inside a pulsing, roaming mist ---------
    Builds on "Framed picture" in section 4: the sphere is the framed
    picture, but stays put and smaller, and the blurred ring is replaced by
-   the mist (index.html template "extras-grid"). */
+   the mist (.mist, in face 6's markup in index.html). */
 
 @layer themes {
   /* Starts from blue (130deg on the base green, like dozen) and sweeps the
-     full wheel. It isn't pinned to the shared hue clock (cube.js), so it
-     starts from blue each time it comes into view. */
+     full wheel. */
   .cube__face[data-theme="grid"] {
     --hue-offset: 130deg;
   }
@@ -1081,6 +1425,13 @@
       65% 100%,
       65% 0
     );
+  }
+
+  /* Screen-reader label for the current state: "Pause" while playing,
+     "Play" while paused. */
+  .auto-on .autoplay__label--play,
+  :root:not(.auto-on) .autoplay__label--pause {
+    display: none;
   }
 
   /*

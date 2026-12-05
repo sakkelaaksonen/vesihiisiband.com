@@ -112,6 +112,29 @@ test('the star picture loads only on the face that shows it', async ({ page }) =
   expect(await starRequests(1)()).toBe(1); // logo: the star
 });
 
+test('the portrait backdrop tiles fit whole halftone dots (seamless scroll)', async ({ page }) => {
+  await open(page, STILL, 5);
+  const r = await page.evaluate(() => {
+    const layer = document.querySelector('.lofi--bg > .lofi__halftone');
+    const dots = layer.querySelector('.lofi__dots');
+    const [dot, photo] = getComputedStyle(dots).backgroundSize.split(', ');
+    const [tw, th] = photo.split(' ').map(Number.parseFloat);
+    return {
+      dot,
+      tw,
+      th,
+      layerW: Number.parseFloat(getComputedStyle(layer).width),
+      viewport: innerWidth,
+    };
+  });
+  const whole = (n) => Math.abs(n / 7 - Math.round(n / 7)) < 1e-6;
+  expect(r.dot).toBe('7px 7px');
+  expect(whole(r.tw) && whole(r.th)).toBe(true);
+  expect(Math.abs(r.tw - r.viewport)).toBeLessThanOrEqual(3.5); // ~ the face width
+  expect(r.layerW).toBeCloseTo(2 * r.tw, 3);
+  expect(Math.abs(r.tw / r.th / (960 / 769) - 1)).toBeLessThan(0.01); // photo shape kept
+});
+
 test('no errors in the console', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
