@@ -6,3 +6,5 @@ tests/e2e/screenshots
 tests/perf/out
 video/*
 *.mp4
+.env.local
+.env.*.local

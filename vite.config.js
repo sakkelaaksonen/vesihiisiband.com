@@ -11,10 +11,13 @@
     content-hashed names (cache busting: _headers caches them for a year).
     Unused files in src/img aren't copied.
   - No modulepreload polyfill: there's one script and no imports to preload.
+  - doomed.html's video isn't part of the build; the dev server serves it
+    from video/ (devVideo), see scripts/video.js.
   - src/public/ is copied to dist/ as-is, with fixed names: _headers,
     robots.txt, manifest.json, favicons, and the link-preview image
     (Facebook asks for it by its exact URL).
 */
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
@@ -76,10 +79,41 @@ const singleFile = {
   },
 };
 
+/**
+ * Dev server only: serve /video/* from the repo's video/ folder (it isn't
+ * part of the site or the build; see scripts/video.js), with byte ranges so
+ * the video can seek.
+ */
+const videoDir = resolve(root, 'video');
+const devVideo = {
+  name: 'dev-video',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/video', (req, res, next) => {
+      const file = resolve(videoDir, decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, ''));
+      if (!file.startsWith(`${videoDir}/`) || !existsSync(file)) return next();
+      const size = statSync(file).size;
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+      let [start, end] = [0, size - 1];
+      if (range?.[1]) [start, end] = [Number(range[1]), range[2] ? Number(range[2]) : size - 1];
+      else if (range?.[2]) start = size - Number(range[2]); // the last n bytes
+      end = Math.min(end, size - 1);
+      res.writeHead(range ? 206 : 200, {
+        'Content-Type': 'video/mp4',
+        'Accept-Ranges': 'bytes',
+        'Content-Length': end - start + 1,
+        ...(range && { 'Content-Range': `bytes ${start}-${end}/${size}` }),
+      });
+      createReadStream(file, { start, end }).pipe(res);
+    });
+  },
+};
+
 export default defineConfig({
   root: src,
   base: './',
-  plugins: [singleFile],
+  envDir: root, // .env and .env.local at the repo root
+  plugins: [singleFile, devVideo],
   build: {
     outDir: resolve(root, 'dist'),
     emptyOutDir: true,
