@@ -49,126 +49,6 @@
   initial-value: 2;
 }
 
-/* The cube's turn, written by cube.js every frame while it moves: the
-   angle, and the squash-and-stretch with speed. Not inherited, so changing
-   them restyles only the cube, not every face's contents. */
-@property --angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@property --stretch {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-/* The lighting's steps (.cube__shade, below). Registered, so each is
-   computed once to a value; unregistered, every var() would expand the
-   whole sin()/cos() chain again as text, on every frame of a turn. */
-@property --a {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@property --b {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@property --lx {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --ly {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --ln {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --l1y {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --l1z {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --l2x {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --l2z {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --edge-l {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --edge-t {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --edge-r {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --edge-b {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --tone {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --shadow {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --glow {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@property --white {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
 /* === 2. Scene, cube and faces ========================================== */
 
 @layer base {
@@ -180,7 +60,7 @@
     user-select: none;
     -webkit-user-select: none;
     cursor: grab;
-    perspective: calc(max(100vw, 100dvh) * 1.5);
+    /* perspective: set by cube.js, in px */
   }
 
   .cube-scene.is-dragging {
@@ -223,7 +103,6 @@
     Android's compositor drew parts of a face as separate planes.
   */
   .cube__face {
-    --slot-angle: 0deg; /* see "Turning" below */
     position: absolute;
     inset: 0;
     width: 100%;
@@ -236,122 +115,14 @@
   }
 
   /*
-    Turning (cube.js sets the attributes and --angle / --stretch):
-    - data-axis on the cube: "y" (left/right) or "x" (up/down) while
-      turning, "intro" for the load roll-in, none at rest.
-    - data-slot on each face shown: "front" at rest; while turning the four
-      faces around the axis are front (0deg), turn (+90deg), back (180deg)
-      and anti (-90deg). Faces without a slot are hidden.
-    Each face fills the screen, so the solid isn't a literal cube: turning
-    left/right, the faces sit at depth = half the screen width; up/down, at
-    half its height. At rest nothing is transformed.
+    Turning: cube.js places the faces (data-slot plus an inline transform)
+    and writes the cube's transform every frame. Faces without a slot are
+    hidden. Each face fills the screen, so the solid isn't a literal cube:
+    turning left/right, the faces sit at depth = half the screen width;
+    up/down, at half its height. At rest nothing is transformed.
   */
   .cube__face:not([data-slot]) {
     display: none;
-  }
-
-  .cube {
-    --depth: 50vw;
-  }
-
-  .cube[data-axis="x"] {
-    --depth: 50dvh;
-  }
-
-  .cube__face[data-slot="turn"] {
-    --slot-angle: 90deg;
-  }
-
-  .cube__face[data-slot="back"] {
-    --slot-angle: 180deg;
-  }
-
-  .cube__face[data-slot="anti"] {
-    --slot-angle: -90deg;
-  }
-
-  /* Stretch along the direction of travel, squeeze across it (roughly
-     constant area). */
-  .cube[data-axis="y"] {
-    transform: scale(calc(1 + var(--stretch)), calc(1 - var(--stretch) / 2))
-      translateZ(calc(-1 * var(--depth))) rotateY(var(--angle));
-  }
-
-  .cube[data-axis="x"] {
-    transform: scale(calc(1 - var(--stretch) / 2), calc(1 + var(--stretch)))
-      translateZ(calc(-1 * var(--depth))) rotateX(var(--angle));
-  }
-
-  .cube[data-axis="y"] > .cube__face {
-    transform: rotateY(var(--slot-angle)) translateZ(var(--depth));
-  }
-
-  .cube[data-axis="x"] > .cube__face {
-    transform: rotateX(var(--slot-angle)) translateZ(var(--depth));
-  }
-
-  /* Intro: turning about both axes at once shows three faces, so the cube
-     is a solid box W x H x W: front, left (W x H, depth W) and bottom
-     (stretched from H to W deep by --intro-squash, set by cube.js).
-     --angle is the tilt along the diagonal; positive pushes the front face
-     toward the top right. */
-  .cube[data-axis="intro"] {
-    transform: translateZ(-50vw) rotateX(calc(var(--angle) * 0.70711))
-      rotateY(calc(var(--angle) * 0.70711));
-    /* The roll: 35deg to 0 with an ease-in, then a spring overshoot (~2.6deg)
-       and settle, sampled into one easing by build/intro-easing.js (edit and
-       re-run that to retune). cube.js ends the intro on animationend. */
-    /* 660ms, 34 points (build/intro-easing.js) */
-    animation: intro-roll 660ms
-      linear(
-        0 0%,
-        0.0033 3%,
-        0.0131 6.1%,
-        0.0294 9.1%,
-        0.0522 12.1%,
-        0.0816 15.2%,
-        0.1176 18.2%,
-        0.16 21.2%,
-        0.209 24.2%,
-        0.2645 27.3%,
-        0.3265 30.3%,
-        0.3951 33.3%,
-        0.4702 36.4%,
-        0.5518 39.4%,
-        0.64 42.4%,
-        0.7347 45.5%,
-        0.8359 48.5%,
-        0.9437 51.5%,
-        1 54.5%,
-        1.0362 57.6%,
-        1.0585 60.6%,
-        1.0699 63.6%,
-        1.073 66.7%,
-        1.0702 69.7%,
-        1.0635 72.7%,
-        1.0547 75.8%,
-        1.045 78.8%,
-        1.0353 81.8%,
-        1.0262 84.8%,
-        1.0183 87.9%,
-        1.0116 90.9%,
-        1.0063 93.9%,
-        1.0022 97%,
-        1 100%
-      )
-      both;
-  }
-
-  .cube[data-axis="intro"] > .cube__face[data-slot="front"] {
-    transform: translateZ(50vw);
-  }
-
-  .cube__face[data-slot="intro-left"] {
-    transform: rotateY(-90deg) translateZ(50vw);
-  }
-
-  .cube__face[data-slot="intro-bottom"] {
-    transform: rotateX(-90deg) translateZ(50dvh) scaleY(var(--intro-squash, 1));
   }
 
   /*
