@@ -67,27 +67,13 @@ for (const [name, dx, dy] of [
   });
 }
 
-// The intro roll's first frame: three faces, tilted. The roll (a CSS
-// animation) is paused from the start, and the clock is held so cube.js's
-// fallback timer can't end the intro.
+// The intro roll's first frame: three faces, tilted. The roll runs on
+// requestAnimationFrame (cube.js), which the held clock stops at its start.
 test('intro start', async ({ page }) => {
   await page.clock.install();
-  await page.addInitScript(() => {
-    document.addEventListener('DOMContentLoaded', () => {
-      const style = document.createElement('style');
-      style.textContent = '.cube[data-axis="intro"] { animation-play-state: paused !important }';
-      document.head.append(style);
-    });
-  });
   await open(page, 'reduced=0&auto=0', 1);
-  await page.waitForFunction(() => document.querySelector('.cube').dataset.axis === 'intro');
+  await page.locator('.cube__face[data-slot="intro-left"]').waitFor({ state: 'attached' });
   await page.addStyleTag({ content: `${HIDE_FLICKER} .cube-fade { display: none }` });
   await freeze(page, 0);
-  // Keep only the roll (paused at its start) and cancel the other animations,
-  // as Playwright's default would; but its default would also fast-forward
-  // the roll to its end, hence 'allow'.
-  await page.evaluate(() => {
-    for (const a of document.getAnimations()) if (a.animationName !== 'intro-roll') a.cancel();
-  });
-  await expect(page).toHaveScreenshot('intro-start.png', { animations: 'allow' });
+  await expect(page).toHaveScreenshot('intro-start.png');
 });
