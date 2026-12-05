@@ -1234,8 +1234,8 @@
       mist's pulsing opacity.
     - .mist__img: the blurred black-and-white Arctic Moss artwork. It roams
       and zooms by transform only, so the blur isn't recalculated every
-      frame: from 300% at the top left, via the top right (240%) and bottom
-      left (170%), to 120% centred; 60s, then back.
+      frame: from 450% at the top left, via the top right (360%) and bottom
+      left (250%), to 150% centred; 60s, then back.
   */
   .mist {
     position: absolute;
@@ -1315,16 +1315,16 @@
    top left, top right, bottom left, centred. */
 @keyframes mist-roam {
   0% {
-    transform: translate(0, 0) scale(3);
+    transform: translate(0, 0) scale(4.5);
   }
   33% {
-    transform: translate(-140%, 0) scale(2.4);
+    transform: translate(-260%, 0) scale(3.6);
   }
   66% {
-    transform: translate(0, -70%) scale(1.7);
+    transform: translate(0, -150%) scale(2.5);
   }
   100% {
-    transform: translate(-10%, -10%) scale(1.2);
+    transform: translate(-25%, -25%) scale(1.5);
   }
 }
 
