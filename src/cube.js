@@ -394,8 +394,11 @@ function playIntro() {
 socialMenu = initSocialMenu(cube);
 playButton = initPlayButton(cube, flags.auto, autoProgress);
 
-// Open on the face named in the URL, or a random one if there isn't one.
-const initial = faceFromHash() ?? 1 + Math.floor(Math.random() * 6);
+// Open on the face picked in index.html (the URL's #1-#6, or a random one;
+// its picture is already loading).
+const initial =
+  Number(document.documentElement.dataset.startFace) ||
+  (faceFromHash() ?? 1 + Math.floor(Math.random() * 6));
 state.die = turnAll(state.die, pathTo(state.die, initial));
 layoutRest();
 writeHash();
