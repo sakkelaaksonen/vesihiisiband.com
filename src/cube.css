@@ -126,118 +126,42 @@
   }
 
   /*
-    Lighting (.cube__shade, on top of each face): dark bevel edges and a
-    whole-face tone, from the face's angle to a light at the upper left,
-    mostly in front. All in CSS from --angle and the face's slot.
-
-    (--lx, --ly, --ln) is the light direction in the face's own axes: along
-    its x (right), y (down) and normal (toward the viewer). That's the light
-    vector L rotated back by the face's rotation. At rest it's L itself.
-    - Each edge darkens by how much the light points out through it
-      (facing): max(facing * 0.35, -facing * 0.6), so edges toward the
-      light get up to 35% black, edges away from it up to 60%. 22px bands.
-    - The face darkens (up to 60%) as it turns from the light and brightens
-      (up to 40% white) as it turns toward it, relative to facing the
-      viewer (ln = Lz).
+    Lighting (.cube__shade, on top of each face), from a light at the upper
+    left, mostly in front:
+    - Bevel edges, fixed: 22px dark bands, as lit with the face facing the
+      viewer (edges toward the light lighter, those away darker).
+    - Face tone, following the turn: a black layer (::before) and a white
+      one (::after) whose opacity cube.js sets as --shadow / --glow (up to
+      0.6 and 0.4) as the face turns from or toward the light. Only opacity
+      changes during a turn, which needs no repaint.
   */
   .cube__shade {
-    /* --angle: the cube's turn. cube.js sets it on the shades while turning;
-       in the intro (a CSS animation on the cube) the faces pass it on, below.
-       Registered, not inherited, so it stays out of the faces' other
-       elements. */
-    /* L = normalise(-0.35, -0.45, 0.82) */
-    --Lx: -0.350456;
-    --Ly: -0.450586;
-    --Lz: 0.821069;
-    /* Left/right turns (and rest): rotate L by -a about the vertical axis. */
-    --a: calc(var(--angle) + var(--slot-angle));
-    --lx: calc(var(--Lx) * cos(var(--a)) - var(--Lz) * sin(var(--a)));
-    --ly: var(--Ly);
-    --ln: calc(var(--Lx) * sin(var(--a)) + var(--Lz) * cos(var(--a)));
-    /* Edge darkness (left, top, right, bottom) and face tone. */
-    --edge-l: max(calc(-0.35 * var(--lx)), calc(0.6 * var(--lx)));
-    --edge-t: max(calc(-0.35 * var(--ly)), calc(0.6 * var(--ly)));
-    --edge-r: max(calc(0.35 * var(--lx)), calc(-0.6 * var(--lx)));
-    --edge-b: max(calc(0.35 * var(--ly)), calc(-0.6 * var(--ly)));
-    --tone: calc(max(0, var(--ln)) - var(--Lz));
-    --shadow: max(0, calc(var(--tone) / var(--Lz) * -0.6));
-    --glow: max(0, calc(var(--tone) * 0.4));
     position: absolute;
     inset: 0;
     z-index: 5;
     pointer-events: none;
     background:
-      linear-gradient(
-        to right,
-        rgb(0 0 0 / var(--edge-l)) 0,
-        rgb(0 0 0 / calc(var(--edge-l) * 0.35)) 8.8px,
-        rgb(0 0 0 / 0) 22px
-      ),
-      linear-gradient(
-        to bottom,
-        rgb(0 0 0 / var(--edge-t)) 0,
-        rgb(0 0 0 / calc(var(--edge-t) * 0.35)) 8.8px,
-        rgb(0 0 0 / 0) 22px
-      ),
-      linear-gradient(
-        to left,
-        rgb(0 0 0 / var(--edge-r)) 0,
-        rgb(0 0 0 / calc(var(--edge-r) * 0.35)) 8.8px,
-        rgb(0 0 0 / 0) 22px
-      ),
-      linear-gradient(
-        to top,
-        rgb(0 0 0 / var(--edge-b)) 0,
-        rgb(0 0 0 / calc(var(--edge-b) * 0.35)) 8.8px,
-        rgb(0 0 0 / 0) 22px
-      );
-    /* The tone: one plain colour (cheaper to paint than a gradient), black
-       for shadow or white for glow; only one of them is ever above 0. */
-    --white: calc(255 * clamp(0, var(--glow) * 100000, 1));
-    background-color: rgb(
-      var(--white) var(--white) var(--white) /
-      calc(var(--shadow) + var(--glow))
-    );
+      linear-gradient(to right, rgb(0 0 0 / 0.123) 0, rgb(0 0 0 / 0.043) 8.8px, transparent 22px),
+      linear-gradient(to bottom, rgb(0 0 0 / 0.158) 0, rgb(0 0 0 / 0.055) 8.8px, transparent 22px),
+      linear-gradient(to left, rgb(0 0 0 / 0.21) 0, rgb(0 0 0 / 0.074) 8.8px, transparent 22px),
+      linear-gradient(to top, rgb(0 0 0 / 0.27) 0, rgb(0 0 0 / 0.095) 8.8px, transparent 22px);
   }
 
-  /* At rest the cube isn't turned, whatever --angle was left at. */
-  .cube:not([data-axis]) .cube__shade {
-    --a: 0deg;
+  .cube__shade::before,
+  .cube__shade::after {
+    content: "";
+    position: absolute;
+    inset: 0;
   }
 
-  /* Up/down turns: rotate L by -a about the horizontal axis. */
-  .cube[data-axis="x"] .cube__shade {
-    --lx: var(--Lx);
-    --ly: calc(var(--Ly) * cos(var(--a)) + var(--Lz) * sin(var(--a)));
-    --ln: calc(var(--Lz) * cos(var(--a)) - var(--Ly) * sin(var(--a)));
+  .cube__shade::before {
+    background: #000;
+    opacity: var(--shadow, 0);
   }
 
-  /* Intro: the cube is turned by b about x, then b about y (b = tilt /
-     sqrt 2), so rotate L back by -b about x (L1), then -b about y (L2);
-     the left and bottom faces add their own quarter turn. */
-  .cube[data-axis="intro"] :is(.cube__face, .cube__shade) {
-    --angle: inherit;
-  }
-
-  .cube[data-axis="intro"] .cube__shade {
-    --b: calc(var(--angle) * 0.70711);
-    --l1y: calc(var(--Ly) * cos(var(--b)) + var(--Lz) * sin(var(--b)));
-    --l1z: calc(var(--Lz) * cos(var(--b)) - var(--Ly) * sin(var(--b)));
-    --l2x: calc(var(--Lx) * cos(var(--b)) - var(--l1z) * sin(var(--b)));
-    --l2z: calc(var(--Lx) * sin(var(--b)) + var(--l1z) * cos(var(--b)));
-    --lx: var(--l2x);
-    --ly: var(--l1y);
-    --ln: var(--l2z);
-  }
-
-  .cube[data-axis="intro"] .cube__face[data-slot="intro-left"] .cube__shade {
-    --lx: var(--l2z);
-    --ln: calc(-1 * var(--l2x));
-  }
-
-  .cube[data-axis="intro"] .cube__face[data-slot="intro-bottom"] .cube__shade {
-    --ly: calc(-1 * var(--l2z));
-    --ln: var(--l1y);
+  .cube__shade::after {
+    background: #fff;
+    opacity: var(--glow, 0);
   }
 }
 
@@ -248,16 +172,6 @@
   to {
     opacity: 0;
     visibility: hidden;
-  }
-}
-
-/* The intro roll's tilt (the easing on .cube[data-axis="intro"]). */
-@keyframes intro-roll {
-  from {
-    --angle: 35deg;
-  }
-  to {
-    --angle: 0deg;
   }
 }
 

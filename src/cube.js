@@ -66,11 +66,9 @@ const KEY_MOVES = {
 };
 
 // Lighting. Direction toward the light (CSS axes: x right, y down, z toward
-// the viewer): upper left, mostly in front.
-const LIGHT = normalise([-0.35, -0.45, 0.82]);
-const BEVEL_PX = 22; // width of the dark edge band
-const BEVEL_LIT = 0.35; // max black alpha on edges facing the light
-const BEVEL_SHADOW = 0.6; // max black alpha on edges facing away
+// the viewer): upper left, mostly in front. normalise(-0.35, -0.45, 0.82).
+// The bevel edges are fixed (cube.css); the face tone follows the turn.
+const [LX, LY, LZ] = [-0.350456, -0.450586, 0.821069];
 const FACE_SHADOW = 0.6; // max darkening as a face turns from the light
 const FACE_GLOW = 0.4; // max brightening as a face turns toward it
 
@@ -104,59 +102,49 @@ const state = {
 };
 
 // --- Stage: layout and lighting ---------------------------------------
-// Every frame of a turn writes finished values: one transform on the cube
-// and a background on each shown face's shade. Plain strings in px are the
-// cheapest thing for the browser to apply (no CSS maths per frame).
+// Every frame of a turn writes one transform string (px) on the cube, and
+// two numbers per shown face: the opacity of its shade's black and white
+// layers (cube.css). Opacity changes need no repaint, and nothing is
+// allocated per frame, so there's nothing to collect mid-turn.
 
 const rotateFn = (axis) => (axis === 'x' ? 'rotateX' : 'rotateY');
 const depthFor = (axis) => (axis === 'x' ? window.innerHeight : window.innerWidth) / 2;
 const setPerspective = () => {
   scene.style.perspective = `${Math.max(window.innerWidth, window.innerHeight) * 1.5}px`;
 };
+const RAD = Math.PI / 180;
 
-function normalise(v) {
-  const m = Math.hypot(...v);
-  return v.map((c) => c / m);
-}
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-// A rotation about one axis, as a DOMMatrix (same conventions as CSS).
-const rotation = (axis, deg) =>
-  axis === 'x'
-    ? new DOMMatrix().rotateAxisAngle(1, 0, 0, deg)
-    : new DOMMatrix().rotateAxisAngle(0, 1, 0, deg);
-
-// Shade face n, whose orientation (from facing the viewer) is the rotation
-// matrix m: dark bevel edges by how much each edge faces the light, and a
-// whole-face tone relative to how lit it is when facing the viewer.
-function lightFace(n, m) {
-  const dir = (x, y, z) => {
-    const p = m.transformPoint(new DOMPoint(x, y, z));
-    return [p.x, p.y, p.z];
-  };
-  const lx = dot(LIGHT, dir(1, 0, 0));
-  const ly = dot(LIGHT, dir(0, 1, 0));
-  const edges = [
-    ['to right', -lx], // left edge
-    ['to bottom', -ly], // top edge
-    ['to left', lx], // right edge
-    ['to top', ly], // bottom edge
-  ];
-  const layers = edges.map(([to, facing]) => {
-    const a = facing > 0 ? facing * BEVEL_LIT : -facing * BEVEL_SHADOW;
-    return `linear-gradient(${to}, rgba(0,0,0,${a.toFixed(3)}) 0, rgba(0,0,0,${(a * 0.35).toFixed(3)}) ${BEVEL_PX * 0.4}px, rgba(0,0,0,0) ${BEVEL_PX}px)`;
-  });
-  const rest = LIGHT[2];
-  const d = Math.max(0, dot(LIGHT, dir(0, 0, 1))) - rest;
-  const tone =
-    d < 0
-      ? `rgba(0,0,0,${((-d / rest) * FACE_SHADOW).toFixed(3)})`
-      : `rgba(255,255,255,${(d * FACE_GLOW).toFixed(3)})`;
-  shades[n].style.background = `${layers.join(',')}, ${tone}`;
+// Tone face n by `ln`, how much the light falls straight onto it (the light
+// direction's component along the face's normal): darker as it turns from
+// the light, brighter as it turns toward it, relative to facing the viewer
+// (ln = LZ, no tone). Writes only when a value changes.
+const shadeTone = faces.map(() => ({ shadow: '', glow: '' })); // last written
+function toneFace(n, ln) {
+  const d = Math.max(0, ln) - LZ;
+  const shadow = d < 0 ? ((-d / LZ) * FACE_SHADOW).toFixed(3) : '0';
+  const glow = d > 0 ? (d * FACE_GLOW).toFixed(3) : '0';
+  const last = shadeTone[n];
+  if (last.shadow !== shadow) {
+    last.shadow = shadow;
+    shades[n].style.setProperty('--shadow', shadow);
+  }
+  if (last.glow !== glow) {
+    last.glow = glow;
+    shades[n].style.setProperty('--glow', glow);
+  }
 }
 
+// The ring's faces at the cube's `angle`: each face's normal, turned by its
+// place in the ring plus the angle, dotted with the light.
 function lightRing(angle) {
-  for (const [n, a] of state.ring.angles) lightFace(n, rotation(state.ring.axis, a + angle));
+  for (const [n, a] of state.ring.angles) {
+    const t = (a + angle) * RAD;
+    const ln =
+      state.ring.axis === 'x'
+        ? LZ * Math.cos(t) - LY * Math.sin(t)
+        : LX * Math.sin(t) + LZ * Math.cos(t);
+    toneFace(n, ln);
+  }
 }
 
 // Show only the faces in `placed` (face -> [slot, transform]); the rest are
@@ -453,10 +441,16 @@ function setIntroTilt(deg) {
   const { front, top, right } = state.die;
   const a = deg / Math.SQRT2;
   cube.style.transform = `translateZ(${-window.innerWidth / 2}px) rotateX(${a}deg) rotateY(${a}deg)`;
-  const base = new DOMMatrix().rotateAxisAngle(1, 0, 0, a).rotateAxisAngle(0, 1, 0, a);
-  lightFace(front, base);
-  lightFace(opposite(right), base.rotateAxisAngle(0, 1, 0, -90));
-  lightFace(opposite(top), base.rotateAxisAngle(1, 0, 0, -90));
+  // The light turned back by -a about x (l1), then -a about y (l2); the
+  // left and bottom faces add their own quarter turn.
+  const [c, s] = [Math.cos(a * RAD), Math.sin(a * RAD)];
+  const l1y = LY * c + LZ * s;
+  const l1z = LZ * c - LY * s;
+  const l2x = LX * c - l1z * s;
+  const l2z = LX * s + l1z * c;
+  toneFace(front, l2z);
+  toneFace(opposite(right), -l2x);
+  toneFace(opposite(top), l1y);
 }
 
 function playIntro() {
