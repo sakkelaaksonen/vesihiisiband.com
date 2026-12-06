@@ -1396,12 +1396,18 @@
     pointer-events: none;
   }
 
+  /* Taller than the wall and anchored at the top, so the wall cuts off the
+     video's bottom: the game's HUD bar (its bottom ~8%) never shows. Cover
+     with object-position at the top crops any extra from the bottom too, so
+     at most the top 90% of the picture shows, on any screen shape. */
   .doomed__video {
     position: absolute;
-    inset: 0;
+    top: 0;
+    left: 0;
     width: 100%;
-    height: 100%;
+    height: 111%;
     object-fit: cover;
+    object-position: 50% 0;
     animation: doomed-video-fade 30s infinite;
   }
 
