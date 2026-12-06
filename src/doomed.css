@@ -170,13 +170,18 @@ body {
   }
 }
 
+/* Taller than the screen and anchored at the top, so the screen cuts off
+   the video's bottom: the game's HUD bar (its bottom ~8%) never shows.
+   Cover with object-position at the top crops any extra from the bottom
+   too, so at most the top 90% of the picture shows, on any screen shape. */
 .bg-video {
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
-  height: 100%;
+  height: 111%;
   object-fit: cover;
+  object-position: 50% 0;
   z-index: -1;
   animation: videofade 30s infinite;
 }

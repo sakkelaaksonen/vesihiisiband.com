@@ -14,6 +14,7 @@
     5. Face themes: logo, toad, thundra, dozen, portrait, grid (themes)
     6. Controls: play/pause, social     (layer controls)
     7. Debug                            (layer debug)
+    8. Inside: the doomed cube (face 7) (themes, controls)
 
   Cascade layers (order declared in main.css) decide which rule wins, so
   later sections override earlier ones without specificity tricks. Each
@@ -949,6 +950,22 @@
     transform-origin: 0 0;
     animation: mist-roam 60s ease-in-out infinite alternate both;
   }
+
+  /* The moon's tap area (the doomed cube's secret, cube.js): an invisible
+     circle over the sphere, whose radius is about a third of the picture's
+     height, i.e. of the screen's shorter side. Above the hue tint so it
+     gets the taps; the controls stay on top. cube.js pulses the sphere. */
+  .moon {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 1;
+    width: 66vmin;
+    height: 66vmin;
+    translate: -50% -50%;
+    border-radius: 50%;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 @layer motion {
@@ -1240,6 +1257,26 @@
   .social-open .social__link:nth-child(3) {
     transition-delay: 0.1s;
   }
+
+  /* Band info: an "i" button top left, linking to info.html. */
+  .info {
+    position: absolute;
+    top: var(--control-edge);
+    left: var(--control-edge);
+    z-index: 10;
+    color: #fff;
+    text-decoration: none;
+  }
+
+  .info__icon {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font:
+      italic bold 22px / 1 Georgia,
+      serif;
+  }
 }
 
 @layer motion {
@@ -1268,5 +1305,234 @@
 
   .show-faceid .cube__debug {
     display: block;
+  }
+}
+
+/* === 8. Inside: the doomed cube (face 7) ============================== */
+
+/*
+  The inside wall (.doomed in index.html): doomed.html's view rebuilt with
+  the cube's layers. Fixed under the scene; cube.js shows it, flies the
+  front face away in front of it (writing its opacity and scale), then
+  hides the scene (.inside on <html>). Layers, back to front: the video,
+  the fading logo, the starfield, and the spinning Grünbaum star in a
+  faint, hue-cycling green tint.
+
+  Turning inside: the room (.doomed__room) holds two identical walls, the
+  front one and a copy (hidden at rest). For a turn cube.js puts the
+  camera in the room's centre (perspective = the wall's distance) and the
+  copy 90deg to the side, and turns the room; each wall's shade darkens
+  it as it turns away. At rest nothing is transformed.
+*/
+@layer themes {
+  .doomed {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: #000;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+    /* perspective: set by cube.js for a turn, in px */
+  }
+
+  .doomed.is-dragging {
+    cursor: grabbing;
+  }
+
+  .inside .cube-scene {
+    visibility: hidden;
+  }
+
+  /* Over the scene for a moment while leaving (cube.js leaveInside). */
+  .doomed--over {
+    z-index: 1;
+  }
+
+  .doomed__room {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+
+  .doomed__wall {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    isolation: isolate;
+    background: #000;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  /* Vignette on every wall: each darkens toward its edges, so the room's
+     corners and edges sit in shadow as they turn into view (and at rest it
+     frames the screen). Above the wall's layers, under its shade. */
+  .doomed__wall::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: radial-gradient(
+      ellipse at center,
+      transparent 60%,
+      rgba(0, 0, 0, 0.4) 82%,
+      rgba(0, 0, 0, 0.85) 100%
+    );
+    pointer-events: none;
+  }
+
+  .doomed__wall--copy {
+    visibility: hidden;
+  }
+
+  .doomed__shade {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Taller than the wall and anchored at the top, so the wall cuts off the
+     video's bottom: the game's HUD bar (its bottom ~8%) never shows. Cover
+     with object-position at the top crops any extra from the bottom too, so
+     at most the top 90% of the picture shows, on any screen shape. */
+  .doomed__video {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 111%;
+    object-fit: cover;
+    object-position: 50% 0;
+    animation: doomed-video-fade 30s infinite;
+  }
+
+  .doomed__logo {
+    position: absolute;
+    inset: 0;
+    background: var(--logo-small) center / contain no-repeat;
+    animation: doomed-logo-fade 10s infinite;
+  }
+
+  .doomed__tint {
+    background-color: green;
+    opacity: 0.18;
+    animation: hue 100s linear infinite;
+  }
+
+  .doomed__star {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    opacity: 0.4;
+  }
+
+  .doomed__spin {
+    width: min(1280px, 100vw, 100dvh);
+    aspect-ratio: 1;
+    background: url("./img/grumbaum-rigby.gif") center / contain no-repeat;
+    animation: doomed-spin 300s linear infinite;
+  }
+
+  @media (min-width: 1200px) {
+    .doomed__logo {
+      background-image: var(--logo-large);
+    }
+
+    .doomed__star {
+      animation: grumbaumzoominout 150s infinite;
+      filter: saturate(0.4);
+    }
+
+    .doomed__spin {
+      animation-duration: 250s;
+    }
+  }
+}
+
+@layer controls {
+  /* (x): back outside, top right like the play button. */
+  .doomed__close {
+    position: absolute;
+    top: var(--control-edge);
+    right: var(--control-edge);
+    z-index: 10;
+  }
+
+  .doomed__x,
+  .doomed__x::after {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 18px;
+    height: 2px;
+    margin: -1px 0 0 -9px;
+    background: #fff;
+    rotate: 45deg;
+  }
+
+  .doomed__x::after {
+    content: "";
+    left: 0;
+    top: 0;
+    margin: 0;
+    rotate: 90deg;
+  }
+}
+
+@layer motion {
+  /* Reduced motion: the video plays; the logo, stars, star and tint hold
+     still. */
+  .motion-reduced :is(.doomed__logo, .doomed__tint, .doomed__star, .doomed__spin),
+  .motion-reduced .doomed .stars {
+    animation: none;
+  }
+
+  .motion-reduced .doomed .stars {
+    opacity: 0.5;
+  }
+}
+
+@keyframes doomed-video-fade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes doomed-logo-fade {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+/* doomed.html's spin: round once, wobbling a little in 3D. */
+@keyframes doomed-spin {
+  0% {
+    transform: perspective(800px) rotateZ(0deg) rotateX(0deg) rotateY(0deg);
+  }
+  25% {
+    transform: perspective(800px) rotateZ(90deg) rotateX(15deg) rotateY(-10deg);
+  }
+  50% {
+    transform: perspective(800px) rotateZ(180deg) rotateX(0deg) rotateY(20deg);
+  }
+  75% {
+    transform: perspective(800px) rotateZ(270deg) rotateX(-15deg) rotateY(-10deg);
+  }
+  100% {
+    transform: perspective(800px) rotateZ(360deg) rotateX(0deg) rotateY(0deg);
   }
 }

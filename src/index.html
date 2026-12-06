@@ -53,6 +53,66 @@
 </head>
 
 <body>
+  <!-- Face 7, the doomed cube: the inside wall, a copy of doomed.html's
+       view (cube.css section 8). A secret: cube.js flies through the front
+       face to it on "iddqd" or six taps on face 6's moon. Hidden until
+       then, so nothing in it loads before: its pictures are CSS
+       backgrounds and the video waits (preload="none") until cube.js plays
+       it. Video sources as in doomed.html (vite-ignore: the build leaves
+       these links as they are). It sits before the scene, so the cube
+       covers it while it's open. -->
+  <!-- Turning inside (drag, arrow keys): every wall is the same, so there
+       are two: the one in front, and a copy that cube.js swings in from
+       the side during a turn (hidden at rest). The copy shows the video
+       through a canvas, drawn from the front wall's video while turning,
+       so it's only fetched once. Both walls are shown together, so their
+       animations run in step. -->
+  <div class="doomed" hidden>
+    <div class="doomed__room">
+      <div class="doomed__wall">
+        <video class="doomed__video" muted loop playsinline preload="none">
+          <source src="./video/doom-drool-short.mp4" type="video/mp4" vite-ignore>
+          <source src="%VITE_VIDEO_URL%" type="video/mp4" vite-ignore>
+        </video>
+        <div class="doomed__logo" aria-hidden="true"></div>
+        <div class="space__container" aria-hidden="true">
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+        </div>
+        <div class="doomed__tint fullscreen" aria-hidden="true">
+          <div class="doomed__star">
+            <div class="doomed__spin"></div>
+          </div>
+        </div>
+        <span class="doomed__shade" aria-hidden="true"></span>
+      </div>
+      <div class="doomed__wall doomed__wall--copy" aria-hidden="true">
+        <canvas class="doomed__video"></canvas>
+        <div class="doomed__logo"></div>
+        <div class="space__container">
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+        </div>
+        <div class="doomed__tint fullscreen">
+          <div class="doomed__star">
+            <div class="doomed__spin"></div>
+          </div>
+        </div>
+        <span class="doomed__shade"></span>
+      </div>
+    </div>
+    <button class="control doomed__close" type="button">
+      <span class="doomed__x" aria-hidden="true"></span>
+      <span class="visually-hidden">Back outside the cube</span>
+    </button>
+  </div>
+
   <main class="cube-scene">
     <!-- For screen readers and search engines; the site itself has no text. -->
     <h1 class="visually-hidden">Vesihiisi</h1>
@@ -100,6 +160,10 @@
             </a>
           </div>
         </nav>
+        <a class="control info" href="./info.html">
+          <span class="info__icon" aria-hidden="true">i</span>
+          <span class="visually-hidden">Band info</span>
+        </a>
         <div class="space__container">
           <div class="stars"></div>
           <div class="stars"></div>
@@ -147,6 +211,10 @@
             </a>
           </div>
         </nav>
+        <a class="control info" href="./info.html">
+          <span class="info__icon" aria-hidden="true">i</span>
+          <span class="visually-hidden">Band info</span>
+        </a>
         <div class="fullscreen huerotate"></div>
         <div class="texture" aria-hidden="true">
           <div class="texture__grain"></div>
@@ -182,6 +250,10 @@
             </a>
           </div>
         </nav>
+        <a class="control info" href="./info.html">
+          <span class="info__icon" aria-hidden="true">i</span>
+          <span class="visually-hidden">Band info</span>
+        </a>
         <div class="space__container">
           <div class="stars"></div>
           <div class="stars"></div>
@@ -224,6 +296,10 @@
             </a>
           </div>
         </nav>
+        <a class="control info" href="./info.html">
+          <span class="info__icon" aria-hidden="true">i</span>
+          <span class="visually-hidden">Band info</span>
+        </a>
         <div class="fullscreen huerotate"></div>
         <div class="texture" aria-hidden="true">
           <div class="texture__grain"></div>
@@ -274,6 +350,10 @@
             </a>
           </div>
         </nav>
+        <a class="control info" href="./info.html">
+          <span class="info__icon" aria-hidden="true">i</span>
+          <span class="visually-hidden">Band info</span>
+        </a>
         <div class="texture" aria-hidden="true">
           <div class="texture__grain"></div>
           <div class="texture__flicker"></div>
@@ -286,6 +366,9 @@
         <div class="mist" aria-hidden="true">
           <div class="mist__img"></div>
         </div>
+        <!-- The moon's secret tap area: six taps in a row open the doomed
+             cube (cube.js). Invisible, over the sphere in the picture. -->
+        <div class="moon" aria-hidden="true"></div>
         <span class="cube__debug">6</span>
         <span class="cube__shade" aria-hidden="true"></span>
         <a class="control autoplay" href="?auto=0">
@@ -312,6 +395,10 @@
             </a>
           </div>
         </nav>
+        <a class="control info" href="./info.html">
+          <span class="info__icon" aria-hidden="true">i</span>
+          <span class="visually-hidden">Band info</span>
+        </a>
         <div class="space__container">
           <div class="stars"></div>
           <div class="stars"></div>

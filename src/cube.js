@@ -13,10 +13,12 @@
   faces without a data-slot.
 
   Sections: settings, faces, stage (layout + lighting), turning, routing
-  (#hash), auto-rotation, input, intro, start. Pure logic lives in js/:
-  die.js (orientation), spring.js (snap physics), flags.js (URL flags),
-  effects.js (CSS effect helpers), controls.js (buttons).
+  (#hash), auto-rotation, inside (the doomed cube), input, intro, start.
+  Pure logic lives in js/: die.js (orientation), spring.js (snap physics),
+  flags.js (URL flags), effects.js (CSS effect helpers), controls.js
+  (buttons), codeword.js (typed code words).
 */
+import { codeWord } from './js/codeword.js';
 import { initPlayButton, initSocialMenu } from './js/controls.js';
 import { opposite, pathTo, turn, turnAll } from './js/die.js';
 import { randomizeFlicker } from './js/effects.js';
@@ -47,6 +49,9 @@ const STRETCH_MAX = 0.05;
 // damped (no bounce), settles in ~250ms.
 const SPRING_FULL = spring(0.0086, 0.65);
 const SPRING_REDUCED = spring(0.02, 1, true);
+// Inside the doomed cube: critically damped and stopped at the target, so
+// it never swings past (see snapTo).
+const SPRING_ROOM = spring(0.012, 1, true);
 
 // Auto-rotation: every 20-120s, turn up / down / not at all, plus left /
 // right / not at all (a diagonal is two quarter turns in a row). Neither:
@@ -99,6 +104,7 @@ const state = {
   targetFace: null, // face being turned to after a hash change
   ring: { axis: 'y', angles: new Map() }, // laid-out faces: face -> angle
   auto: { timer: 0, moves: [], active: false, start: 0, wait: 0 },
+  inside: false, // in the doomed cube (or flying in or out of it)
 };
 
 // --- Stage: layout and lighting ---------------------------------------
@@ -173,6 +179,7 @@ function layoutRest() {
 
 // Lay out the four faces around `axis` for a turn.
 function layoutRing(axis) {
+  if (state.inside) return layoutRoom(axis);
   const { front, top, right } = state.die;
   const turnFace = axis === 'x' ? top : right; // the face at +90deg
   state.ring.axis = axis;
@@ -196,6 +203,7 @@ function layoutRing(axis) {
 // Turn the laid-out ring to `angle`. `velocity` (deg/ms) drives a slight
 // stretch along the direction of travel, at roughly constant area.
 function setAngle(axis, angle, velocity = 0) {
+  if (state.inside) return setRoomAngle(axis, angle);
   const s = flags.reduced ? 0 : Math.min(STRETCH_MAX, Math.abs(velocity) * STRETCH);
   const [sx, sy] = axis === 'x' ? [1 - s / 2, 1 + s] : [1 + s, 1 - s / 2];
   cube.style.transform =
@@ -208,16 +216,24 @@ function setAngle(axis, angle, velocity = 0) {
 
 // Spring from `from` to `target` (0 = back to flat, +-90 = a quarter
 // turn), starting at the release velocity so a flick carries straight into
-// the settle. When it settles, a quarter turn updates the die.
+// the settle. When it settles, a quarter turn updates the die. Inside the
+// doomed cube every wall is the same: nothing to update, and no bounce
+// (only two walls exist, so swinging past 90deg would show a gap).
 function snapTo(axis, from, target, velocity = 0) {
   state.busy = true;
+  const inside = state.inside;
   runSpring(
     from,
     velocity,
     target,
-    flags.reduced ? SPRING_REDUCED : SPRING_FULL,
+    flags.reduced ? SPRING_REDUCED : inside ? SPRING_ROOM : SPRING_FULL,
     (x, v) => setAngle(axis, x, v),
     () => {
+      if (inside) {
+        roomRest();
+        state.busy = false;
+        return;
+      }
       if (target !== 0) state.die = turn(state.die, axis, Math.sign(target));
       layoutRest();
       state.busy = false;
@@ -262,7 +278,8 @@ function writeHash() {
 // Take the next quarter turn toward the target face; afterTurn calls back
 // here until it's in front.
 function continueToTarget() {
-  if (state.targetFace === null || state.busy || state.drag) return;
+  // Inside: wait; leaving comes back here.
+  if (state.targetFace === null || state.busy || state.drag || state.inside) return;
   if (state.die.front === state.targetFace) {
     state.targetFace = null;
     writeHash();
@@ -293,6 +310,7 @@ function scheduleAuto(ms) {
 }
 
 function autoTick() {
+  if (state.inside) return; // leaving reschedules
   if (document.hidden) return scheduleAuto(randomAutoDelay());
   // The user is mid-gesture or something is already moving: don't turn the
   // cube out from under them.
@@ -317,12 +335,261 @@ function continueAuto() {
 const autoProgress = () =>
   state.auto.wait ? Math.min(1, (performance.now() - state.auto.start) / state.auto.wait) : 1;
 
-// --- Input: pointer (touch + mouse) and keys ----------------------------
+// --- Inside: the doomed cube (face 7) --------------------------------------
+// A secret: typing "iddqd", or tapping face 6's moon six times in a row,
+// flies through the front face into the cube, whose wall shows doomed.html's
+// view (.doomed in index.html, cube.css section 8). The (x) button, Escape
+// or "iddqd" again fly back out through face 1. Not in the URL: a reload
+// lands outside. Inside, drag and arrow keys turn the room: every wall is
+// the same (see "Turning inside" below).
 
-scene.addEventListener('pointerdown', (e) => {
+const FLY_MS = 1100; // the flight in or out
+const FADE_MS = 400; // reduced motion: a plain crossfade instead
+// How close the face comes to the viewer, as a share of the perspective
+// distance: at the end it shows ~12x its size (it has faded out by then).
+const FLY_DEPTH = 0.92;
+const MOON_TAPS = 6;
+const MOON_TAP_GAP_MS = 1500; // a longer pause starts the count over
+
+const doomed = document.querySelector('.doomed');
+const doomedVideo = doomed.querySelector('.doomed__video');
+const doomedClose = doomed.querySelector('.doomed__close');
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const between = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+
+// The flight at `p`, 0 (outside, at rest) to 1 (inside): the front face comes
+// toward the viewer and fades out; the wall behind grows to full size and
+// fades in. Reduced motion: only the fades.
+function setFly(p) {
+  const face = faces[state.die.front];
+  if (flags.reduced) {
+    face.style.opacity = (1 - p).toFixed(3);
+    doomed.style.opacity = p.toFixed(3);
+    return;
+  }
+  const distance = Math.max(window.innerWidth, window.innerHeight) * 1.5; // = perspective
+  cube.style.transform = `translateZ(${(p * FLY_DEPTH * distance).toFixed(1)}px)`;
+  face.style.opacity = (1 - between(0.45, 0.85, p)).toFixed(3);
+  doomed.style.opacity = between(0.35, 0.9, p).toFixed(3);
+  doomed.style.transform = `scale(${(0.6 + 0.4 * p).toFixed(4)})`;
+}
+
+function fly(inward, done) {
+  state.busy = true;
+  setPerspective();
+  const ms = flags.reduced ? FADE_MS : FLY_MS;
+  let t0 = null;
+  const step = (now) => {
+    t0 ??= now;
+    const t = Math.min(1, (now - t0) / ms);
+    const e = easeInOut(t);
+    setFly(inward ? e : 1 - e);
+    if (t < 1) return requestAnimationFrame(step);
+    state.busy = false;
+    done();
+  };
+  requestAnimationFrame(step);
+}
+
+function enterInside() {
+  if (state.inside || state.busy || state.drag) return;
+  state.inside = true;
+  clearTimeout(state.auto.timer);
+  socialMenu?.close();
+  doomed.hidden = false;
+  setFly(0);
+  // Muted, so browsers allow it; if no source loads, the wall shows without
+  // the video.
+  doomedVideo.play().catch(() => {});
+  fly(true, () => {
+    document.documentElement.classList.add('inside'); // hides the scene
+    scene.inert = true;
+    doomedClose.focus({ preventScroll: true });
+  });
+}
+
+// Leaving comes out through face 1, whichever face went in. Face 1 is put in
+// front and shown at rest for two frames first, under the wall (.doomed--over),
+// so the browser draws it at its normal size before the flight. Otherwise
+// its first drawing would be right at the camera, ~12x its size and at low
+// resolution, which the cube's will-change: transform (cube.css) makes
+// Chrome keep: the face stayed broken after landing. (Flying in, the face
+// is already drawn.) The wall is a hair transparent meanwhile, so the
+// browser doesn't skip drawing what it covers.
+function leaveInside() {
+  if (!state.inside || state.busy || state.drag) return;
+  state.busy = true;
+  faces[state.die.front].style.opacity = '';
+  state.die = turnAll(state.die, pathTo(state.die, 1));
+  layoutRest();
+  doomed.classList.add('doomed--over');
+  doomed.style.opacity = '0.99';
+  document.documentElement.classList.remove('inside');
+  scene.inert = false;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      doomed.classList.remove('doomed--over');
+      setFly(1);
+      fly(false, landed);
+    }),
+  );
+}
+
+function landed() {
+  state.inside = false;
+  doomed.hidden = true;
+  doomedVideo.pause();
+  doomed.style.opacity = '';
+  doomed.style.transform = '';
+  faces[state.die.front].style.opacity = '';
+  layoutRest();
+  // A face asked for (#1-#6) while inside, or the usual wait.
+  if (state.targetFace !== null) continueToTarget();
+  else {
+    writeHash();
+    scheduleAuto(AUTO_AFTER_USER_MS);
+  }
+}
+
+doomedClose.addEventListener('click', leaveInside);
+
+// Turning inside. The camera sits in the room's centre: the perspective
+// equals the wall's distance (half the screen width for left/right turns,
+// half its height for up/down), so a wall facing the camera fills the
+// screen exactly. The room has two walls, the front one and a copy put 90deg
+// to the side the turn heads for (it moves across if a drag changes
+// direction). Turned a full 90deg, the copy is in front; it looks the same
+// as the front wall, so the room just goes back to rest. The copy's video
+// is a canvas, drawn from the front wall's video while turning.
+//
+// The room turns the opposite way to the cube: seen from inside, that keeps
+// the wall moving with the finger, as outside.
+
+// The room is a box (W x H x W for left/right turns, W x H x H for up/down),
+// so the walls also show the two caps across the turn's axis: ceiling and
+// floor for left/right, the side walls for up/down. Without them, seen
+// from inside, black wedges opened above and below (or beside) the corner.
+// The caps are clones of the copy wall, made now, so their animations run in
+// step too; for a turn they're sized to the box's square end.
+
+const ROOM_SHADE = 0.6; // darkening of a wall turned fully side-on
+const CAP_SHADE = 0.45; // the caps, seen at a slant
+const MIRROR_SCALE = 0.5; // the canvases copy the video at half size
+
+const room = doomed.querySelector('.doomed__room');
+const walls = [...room.querySelectorAll('.doomed__wall')]; // [front, copy]
+const caps = [-90, 90].map((tilt) => {
+  const cap = walls[1].cloneNode(true);
+  cap.dataset.tilt = tilt;
+  room.append(cap);
+  return cap;
+});
+const wallShades = walls.map((w) => w.querySelector('.doomed__shade'));
+const mirrors = [walls[1], ...caps].map((w) => w.querySelector('canvas'));
+const roomTurn = { side: 0, mirroring: false };
+
+function mirrorVideo() {
+  if (!roomTurn.mirroring) return;
+  const v = doomedVideo;
+  if (v.readyState >= 2) {
+    const w = Math.round(v.videoWidth * MIRROR_SCALE);
+    const h = Math.round(v.videoHeight * MIRROR_SCALE);
+    for (const canvas of mirrors) {
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+      canvas.getContext('2d').drawImage(v, 0, 0, w, h);
+    }
+  }
+  requestAnimationFrame(mirrorVideo);
+}
+
+function layoutRoom(axis) {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const d = depthFor(axis);
+  doomed.style.perspective = `${d}px`;
+  walls[0].style.transform = `translateZ(${-d}px)`;
+  walls[1].style.visibility = 'visible';
+  // Caps: square, centred, tilted to the box's ends across the turn's axis.
+  const [size, capRotate, capDepth] = axis === 'y' ? [W, 'rotateX', H / 2] : [H, 'rotateY', W / 2];
+  for (const cap of caps) {
+    Object.assign(cap.style, {
+      inset: 'auto',
+      left: `${(W - size) / 2}px`,
+      top: `${(H - size) / 2}px`,
+      width: `${size}px`,
+      height: `${size}px`,
+      transform: `${capRotate}(${cap.dataset.tilt}deg) translateZ(${-capDepth}px)`,
+      visibility: 'visible',
+    });
+    cap.querySelector('.doomed__shade').style.opacity = String(CAP_SHADE);
+  }
+  roomTurn.side = 0;
+  roomTurn.mirroring = true;
+  mirrorVideo();
+  setRoomAngle(axis, 0);
+}
+
+function setRoomAngle(axis, angle) {
+  const d = depthFor(axis);
+  const rot = rotateFn(axis);
+  const theta = -Math.max(-90, Math.min(90, angle));
+  const side = Math.sign(theta) || roomTurn.side || 1;
+  if (side !== roomTurn.side) {
+    roomTurn.side = side;
+    walls[1].style.transform = `${rot}(${-side * 90}deg) translateZ(${-d}px)`;
+  }
+  room.style.transform = `translateZ(${d}px) ${rot}(${theta}deg)`;
+  const s = Math.sin(theta * RAD);
+  wallShades[0].style.opacity = (ROOM_SHADE * Math.abs(s)).toFixed(3);
+  wallShades[1].style.opacity = (ROOM_SHADE * Math.sqrt(1 - s * s)).toFixed(3);
+}
+
+function roomRest() {
+  roomTurn.mirroring = false;
+  room.style.transform = '';
+  for (const w of walls) w.style.transform = '';
+  walls[1].style.visibility = '';
+  for (const s of wallShades) s.style.opacity = '';
+  for (const cap of caps) cap.style.cssText = ''; // hidden again (cube.css)
+}
+
+// The moon: each tap pulses the sphere, each pulse bigger and brighter than
+// the last; the sixth opens the inside. The ::after picture is pulsed with
+// the Web Animations API, over its own (CSS) animation. Reduced motion:
+// brightness only.
+const moonFace = cube.querySelector('.cube__face[data-theme="grid"]');
+const moon = { taps: 0, last: -Infinity };
+moonFace.querySelector('.moon').addEventListener('click', (e) => {
+  if (state.busy || state.inside) return;
+  moon.taps = e.timeStamp - moon.last < MOON_TAP_GAP_MS ? moon.taps + 1 : 1;
+  moon.last = e.timeStamp;
+  const scale = flags.reduced ? 1 : 1 + 0.04 * moon.taps;
+  const brightness = `brightness(${1 + 0.15 * moon.taps})`;
+  moonFace.animate(
+    [
+      { scale: 1, filter: 'brightness(1)' },
+      { scale, filter: brightness, offset: 0.3 },
+      { scale: 1, filter: 'brightness(1)' },
+    ],
+    { duration: 500, easing: 'ease-out', pseudoElement: '::after' },
+  );
+  if (moon.taps < MOON_TAPS) return;
+  moon.taps = 0;
+  enterInside();
+});
+
+// --- Input: pointer (touch + mouse) and keys ----------------------------
+// Drags work on the cube and, inside the doomed cube, on its room (only one
+// of them is shown and not inert at a time).
+
+const surfaces = [scene, doomed];
+
+function startDrag(e) {
   state.suppressClick = false;
   if (state.busy || state.drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
   state.drag = {
+    el: e.currentTarget,
     id: e.pointerId,
     x0: e.clientX,
     y0: e.clientY,
@@ -332,9 +599,9 @@ scene.addEventListener('pointerdown', (e) => {
     lastAngle: 0,
     lastTime: e.timeStamp,
   };
-});
+}
 
-scene.addEventListener('pointermove', (e) => {
+function moveDrag(e) {
   const drag = state.drag;
   if (!drag || e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x0;
@@ -343,8 +610,8 @@ scene.addEventListener('pointermove', (e) => {
   if (!drag.axis) {
     if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     drag.axis = Math.abs(dx) > Math.abs(dy) ? 'y' : 'x';
-    scene.setPointerCapture(e.pointerId);
-    scene.classList.add('is-dragging');
+    drag.el.setPointerCapture(e.pointerId);
+    drag.el.classList.add('is-dragging');
     layoutRing(drag.axis);
   }
 
@@ -359,13 +626,13 @@ scene.addEventListener('pointermove', (e) => {
   }
   drag.angle = angle;
   setAngle(drag.axis, angle, drag.velocity);
-});
+}
 
 function endDrag(e) {
   const drag = state.drag;
   if (!drag || e.pointerId !== drag.id) return;
   state.drag = null;
-  scene.classList.remove('is-dragging');
+  drag.el.classList.remove('is-dragging');
   if (!drag.axis) return; // was a tap; let the click through
 
   state.suppressClick = true;
@@ -377,28 +644,32 @@ function endDrag(e) {
   snapTo(drag.axis, drag.angle, target, velocity);
 }
 
-scene.addEventListener('pointerup', endDrag);
-scene.addEventListener('pointercancel', endDrag);
+// Don't follow a link (or press a button) when the gesture was a drag.
+function suppressClick(e) {
+  if (!state.suppressClick) return;
+  e.preventDefault();
+  e.stopPropagation();
+  state.suppressClick = false;
+}
 
-// Don't follow a link when the gesture was a drag.
-scene.addEventListener(
-  'click',
-  (e) => {
-    if (!state.suppressClick) return;
-    e.preventDefault();
-    e.stopPropagation();
-    state.suppressClick = false;
-  },
-  true,
-);
-
-// Stop native link/image drag-and-drop from hijacking the gesture.
-scene.addEventListener('dragstart', (e) => e.preventDefault());
+for (const el of surfaces) {
+  el.addEventListener('pointerdown', startDrag);
+  el.addEventListener('pointermove', moveDrag);
+  el.addEventListener('pointerup', endDrag);
+  el.addEventListener('pointercancel', endDrag);
+  el.addEventListener('click', suppressClick, true);
+  // Stop native link/image drag-and-drop from hijacking the gesture.
+  el.addEventListener('dragstart', (e) => e.preventDefault());
+}
 
 let socialMenu; // set up in "Start"
+const iddqd = codeWord('iddqd');
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') return socialMenu?.close();
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && iddqd(e.key)) {
+    return state.inside ? leaveInside() : enterInside();
+  }
+  if (e.key === 'Escape') return state.inside ? leaveInside() : socialMenu?.close();
   const move = KEY_MOVES[e.key];
   if (!move) return;
   e.preventDefault();
