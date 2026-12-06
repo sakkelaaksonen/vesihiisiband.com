@@ -80,7 +80,7 @@ A secret: the inside of the cube. Its walls show the doomed.html view.
   face, styled in cube.css (doomed.html itself stays as it is).
 - The video loads only on entering (none of it is fetched before) and
   pauses when leaving. Same sources as doomed.html: local ./video/ first,
-  then the copy in object storage (VITE_VIDEO_URL).
+  then the copy in object storage (VITE_VIDEO_BASE).
 - An (x) button, top right, in the cube's control style.
 - Auto-rotation pauses inside, and resumes when you leave.
 

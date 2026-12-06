@@ -185,3 +185,236 @@ body {
   z-index: -1;
   animation: videofade 30s infinite;
 }
+
+/*
+  Player controls (doomed.js), top right as on the cube: play/pause on the
+  right, then a menu button that rolls out previous, next and the playhead
+  to its left (.player-open on <html>). Round buttons: controls.css.
+  They fade out, with the cursor, when idle (.idle on <html>).
+*/
+.player {
+  position: fixed;
+  top: var(--control-edge);
+  right: var(--control-edge);
+  z-index: 10;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--control-gap);
+  transition: opacity 0.4s ease;
+}
+
+.idle .player {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.idle,
+.idle * {
+  cursor: none;
+}
+
+/* Play: a triangle. Pause (.playing): two bars. As on the cube. */
+.player__icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 16px;
+  translate: -35% -50%;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.playing .player__icon {
+  width: 12px;
+  height: 14px;
+  translate: -50% -50%;
+  clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0);
+}
+
+.playing .player__label--play,
+:root:not(.playing) .player__label--pause {
+  display: none;
+}
+
+.player__bar {
+  display: flex;
+  flex-direction: row-reverse; /* the toggle on the right, the menu to its left */
+  align-items: center;
+  gap: var(--control-gap);
+}
+
+/* Menu: three lines, turning into an "x" when open. */
+.player__menu-icon,
+.player__menu-icon::before,
+.player__menu-icon::after {
+  position: absolute;
+  width: 18px;
+  height: 2px;
+  background: #fff;
+}
+
+.player__menu-icon {
+  left: 50%;
+  top: 50%;
+  margin: -1px 0 0 -9px;
+  transition: background-color 0.2s ease;
+}
+
+.player__menu-icon::before,
+.player__menu-icon::after {
+  content: "";
+  left: 0;
+  transition:
+    translate 0.25s ease,
+    rotate 0.25s ease;
+}
+
+.player__menu-icon::before {
+  translate: 0 -6px;
+}
+
+.player__menu-icon::after {
+  translate: 0 6px;
+}
+
+.player-open .player__menu-icon {
+  background-color: transparent;
+}
+
+.player-open .player__menu-icon::before {
+  translate: 0 0;
+  rotate: 45deg;
+}
+
+.player-open .player__menu-icon::after {
+  translate: 0 0;
+  rotate: -45deg;
+}
+
+/* The menu's items: tucked behind the toggle when closed (invisible, not
+   focusable); open, they roll out, the nearest first. */
+.player__menu {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+}
+
+.player__menu > * {
+  opacity: 0;
+  visibility: hidden;
+  translate: 24px 0;
+  scale: 0.6;
+  transition:
+    opacity 0.2s ease,
+    translate 0.25s ease,
+    scale 0.25s ease,
+    visibility 0s linear 0.25s;
+}
+
+.player-open .player__menu > * {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  scale: 1;
+  transition:
+    opacity 0.2s ease,
+    translate 0.25s ease,
+    scale 0.25s ease,
+    visibility 0s;
+}
+
+.player-open .player__menu > :nth-last-child(2) {
+  transition-delay: 0.05s;
+}
+
+.player-open .player__menu > :nth-last-child(3) {
+  transition-delay: 0.1s;
+}
+
+/* Next: a triangle and a bar. Previous: the same, mirrored. */
+.player__skip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 14px;
+  translate: -50% -50%;
+  background: #fff;
+  clip-path: polygon(0 0, 72% 50%, 0 100%, 0 0, 82% 0, 100% 0, 100% 100%, 82% 100%, 82% 0);
+}
+
+.player__prev .player__skip {
+  scale: -1 1;
+}
+
+/* Playhead: a slider and the time, in a pill like the buttons. */
+.player__seek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--control-size);
+  padding: 0 14px;
+  border-radius: calc(var(--control-size) / 2);
+  background: var(--control-bg);
+  color: #fff;
+  font:
+    13px / 1 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.player__range {
+  --p: 0%; /* played share, set by doomed.js */
+  width: clamp(80px, calc(100vw - 360px), 260px);
+  height: 4px;
+  margin: 0;
+  appearance: none;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--p), rgba(255, 255, 255, 0.3) 0);
+  cursor: pointer;
+}
+
+.player__range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.player__range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.player__range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.player__time {
+  min-width: 9ch;
+  text-align: right;
+}
+
+/* Narrow screens: no room for the time. */
+@media (max-width: 480px) {
+  .player__time {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player,
+  .player__menu > *,
+  .player__menu-icon,
+  .player__menu-icon::before,
+  .player__menu-icon::after {
+    transition: none;
+  }
+}

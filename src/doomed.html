@@ -7,22 +7,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#000400">
   <link rel="stylesheet" href="./animations-doomed.css">
+  <link rel="stylesheet" href="./controls.css">
   <link rel="stylesheet" href="./doomed.css">
+  <script type="module" src="./doomed.js"></script>
 </head>
 
 <body>
-  <!-- The video isn't in git (too big; see scripts/video.js). The browser
-       plays the first source that loads:
-       1. ./video/doom-drool-short.mp4 next to this page: the dev server
-          (vite.config.js), or a show laptop's copy (npm run stage, or
-          dist/doomed.html opened from disk). On the live site it's missing.
-       2. The copy in object storage (VITE_VIDEO_URL in .env).
-       vite-ignore: the build leaves these links as they are (it would
-       otherwise try to bundle the file). -->
-  <video class="bg-video" autoplay muted loop playsinline>
-    <source src="./video/doom-drool-short.mp4" type="video/mp4" vite-ignore>
-    <source src="%VITE_VIDEO_URL%" type="video/mp4" vite-ignore>
-  </video>
+  <!-- The clips (src/js/clips.js) play as a shuffled playlist; doomed.js
+       sets the source: each clip's local copy in ./video/ first (the dev
+       server, or a show laptop: npm run stage, or dist/doomed.html opened
+       from disk), else the copy in object storage (VITE_VIDEO_BASE). -->
+  <video class="bg-video" autoplay muted playsinline></video>
 
   <div class="bg-logo"></div>
   <div class="space__container">
@@ -40,22 +35,39 @@
       </span>
     </div>
   </div>
-  <script>
-    const startTime = 0; // seconds into the video to start from
-    const lookupTime = 30;
-    document.addEventListener('DOMContentLoaded', () => {
-      const v = document.querySelector('.bg-video');
-      v.addEventListener('loadedmetadata', () => {
-        if(startTime !== 0) v.currentTime = startTime;
-      });
 
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight') v.currentTime += lookupTime;
-        else if (e.key === 'ArrowLeft') v.currentTime -= lookupTime;
-      });
-
-    });
-  </script>
+  <!-- Player controls, top right as on the cube (doomed.css, doomed.js):
+       play/pause, and a menu button that rolls out previous, next and the
+       playhead to its left. They and the cursor hide after a few seconds
+       without movement (projector use); any move, tap or key shows them. -->
+  <div class="player">
+    <button class="control player__play" type="button">
+      <span class="player__icon" aria-hidden="true"></span>
+      <span class="player__label player__label--pause visually-hidden">Pause</span>
+      <span class="player__label player__label--play visually-hidden">Play</span>
+    </button>
+    <div class="player__bar">
+      <button class="control player__toggle" type="button" aria-expanded="false">
+        <span class="player__menu-icon" aria-hidden="true"></span>
+        <span class="visually-hidden">Playlist controls</span>
+      </button>
+      <div class="player__menu">
+        <label class="player__seek">
+          <span class="visually-hidden">Playhead</span>
+          <input class="player__range" type="range" min="0" max="1" step="any" value="0">
+          <span class="player__time" aria-hidden="true">0:00</span>
+        </label>
+        <button class="control player__prev" type="button">
+          <span class="player__skip" aria-hidden="true"></span>
+          <span class="visually-hidden">Previous clip</span>
+        </button>
+        <button class="control player__next" type="button">
+          <span class="player__skip" aria-hidden="true"></span>
+          <span class="visually-hidden">Next clip</span>
+        </button>
+      </div>
+    </div>
+  </div>
 </body>
 
 </html>

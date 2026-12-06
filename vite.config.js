@@ -2,8 +2,8 @@
   Build: npm run build -> dist/ (Sevalla's publish directory).
 
   - src/ is the site's source; each page (index, doomed, info) is an entry point.
-  - The cube page comes as one file: its built (minified) CSS and JS are
-    inlined into index.html, and the HTML is minified (see singleFile).
+  - Each page comes as one file: its built (minified) CSS and JS are
+    inlined into the HTML, and the HTML is minified (see singleFile).
     The browser keeps the page and rechecks it on each visit (Sevalla's
     max-age=0): unchanged, it gets a bodiless 304; after a deploy, the new
     page with its CSS and JS together, so they can't get out of step.
@@ -24,11 +24,10 @@ import { defineConfig } from 'vite';
 const root = import.meta.dirname;
 const src = resolve(root, 'src');
 
-/** Take a built file out of the bundle and return its text. */
-function takeAsset(bundle, file) {
+/** A built file's text, or null if there's no such file. */
+function assetText(bundle, file) {
   const asset = bundle[file];
   if (!asset) return null;
-  delete bundle[file];
   return String(asset.type === 'chunk' ? asset.code : asset.source);
 }
 
@@ -43,38 +42,52 @@ const minifyHtml = (html) =>
     .join('');
 
 /**
- * index.html as one file: the built stylesheet into a <style> (its url()s
- * are relative to assets/, so they get that prefix), the built script into
- * an inline module script (still deferred, as module scripts are), then
- * the HTML minified. The inlined files are dropped from dist/assets.
+ * Every page as one file: its built stylesheets into <style>s (their
+ * url()s are relative to assets/, so they get that prefix), its built
+ * script into an inline module script (still deferred, as module scripts
+ * are), then the HTML minified. Pages can share a file (controls.css), so
+ * the inlined files are dropped from dist/assets only once every page is
+ * done. One file per page also means doomed.html works opened from disk
+ * (browsers block separate module scripts there).
  */
+const inlinedFiles = new Set();
 const singleFile = {
   name: 'single-file',
   apply: 'build',
   transformIndexHtml: {
     order: 'post',
-    handler(html, { bundle, filename }) {
-      if (!bundle || !filename.endsWith('index.html')) return html;
+    handler(html, { bundle }) {
+      if (!bundle) return html;
+      const inline = (tag, file, wrap) => {
+        const text = assetText(bundle, file);
+        if (text === null) return tag;
+        inlinedFiles.add(file);
+        return wrap(text);
+      };
       const inlined = html
-        .replace(
-          /<link rel="stylesheet"[^>]*href="\.\/(assets\/[^"]+\.css)"[^>]*>/g,
-          (tag, file) => {
-            const css = takeAsset(bundle, file);
-            return css === null
-              ? tag
-              : `<style>${css.replace(/url\((["']?)\.\//g, 'url($1./assets/')}</style>`;
-          },
+        .replace(/<link rel="stylesheet"[^>]*href="\.\/(assets\/[^"]+\.css)"[^>]*>/g, (tag, file) =>
+          inline(
+            tag,
+            file,
+            (css) => `<style>${css.replace(/url\((["']?)\.\//g, 'url($1./assets/')}</style>`,
+          ),
         )
         .replace(
           /<script type="module"[^>]*src="\.\/(assets\/[^"]+\.js)"[^>]*><\/script>/g,
-          (tag, file) => {
-            const js = takeAsset(bundle, file);
-            return js === null
-              ? tag
-              : `<script type="module">${js.replaceAll('</script', '<\\/script')}</script>`;
-          },
+          (tag, file) =>
+            inline(
+              tag,
+              file,
+              (js) => `<script type="module">${js.replaceAll('</script', '<\\/script')}</script>`,
+            ),
         );
       return minifyHtml(inlined);
+    },
+  },
+  generateBundle: {
+    order: 'post',
+    handler(_, bundle) {
+      for (const file of inlinedFiles) delete bundle[file];
     },
   },
 };
