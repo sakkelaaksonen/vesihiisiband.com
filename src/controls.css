@@ -1,12 +1,15 @@
 /*
   Round control buttons, shared by the cube (index.html, cube.css section 6)
   and the projector page (doomed.html, doomed.css). The buttons themselves
-  (play/pause, menus) are styled by each page.
+  (play/pause, menus) are placed and styled by each page.
 
-  In the "controls" cascade layer; on the cube page the layer order is set
-  in main.css, so link this after main.css.
+  In its own cascade layer, control-base, below the layers the pages place
+  their buttons in. So a page's rules always win, whatever order the
+  stylesheets arrive in (the build puts this shared file after the page's
+  own CSS) and whatever their specificity. Each page declares the layer
+  order at the top of its <head>.
 */
-@layer controls {
+@layer control-base {
   :root {
     --accent: #3dff6e; /* progress ring, playhead, focus outlines */
     --control-size: 44px;

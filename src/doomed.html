@@ -6,6 +6,13 @@
   <title> -~ Vesihiisi - from desert to space through stone and moss ~- </title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#000400">
+  <!-- Cascade layers, lowest priority first, declared before every
+       stylesheet (the first mention of a layer fixes its place). The
+       round buttons' base look (controls.css) is in control-base; this
+       page's own CSS (doomed.css) is unlayered, which beats every layer. -->
+  <style>
+    @layer control-base;
+  </style>
   <link rel="stylesheet" href="./animations-doomed.css">
   <link rel="stylesheet" href="./controls.css">
   <link rel="stylesheet" href="./doomed.css">

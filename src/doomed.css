@@ -359,10 +359,12 @@ body {
   border-radius: calc(var(--control-size) / 2);
   background: var(--control-bg);
   color: #fff;
-  font:
-    13px / 1 system-ui,
-    sans-serif;
-  font-variant-numeric: tabular-nums;
+  /* Longhands, not the font shorthand: the minifier moved the shorthand
+     after font-variant-numeric, which it resets. */
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums; /* digits keep their width as the time runs */
 }
 
 .player__range {

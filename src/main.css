@@ -1,10 +1,8 @@
 /*
-  Cascade layers for the whole page, lowest priority first. This file is
-  the "elements" layer: page basics and the element styles every face
-  copies (starfield, star, hue tint, social icons). cube.css fills the
-  rest; "motion" (reduced-motion overrides) always wins.
+  The "elements" cascade layer: page basics and the element styles every
+  face copies (starfield, star, hue tint, social icons). The layer order is
+  declared at the top of index.html's <head>; cube.css fills the rest.
 */
-@layer elements, base, shared, components, themes, controls, debug, motion;
 
 :root {
   --logo-small: url("./img/vesihiisi-website-greensun-bg-trans-600.webp");

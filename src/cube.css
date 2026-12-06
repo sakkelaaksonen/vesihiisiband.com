@@ -16,7 +16,8 @@
     7. Debug                            (layer debug)
     8. Inside: the doomed cube (face 7) (themes, controls)
 
-  Cascade layers (order declared in main.css) decide which rule wins, so
+  Cascade layers (order declared at the top of index.html's <head>) decide
+  which rule wins, so
   later sections override earlier ones without specificity tricks. Each
   section keeps its reduced-motion rules next to the animation they stop,
   in a "motion" layer block; that layer is last, so they always win.

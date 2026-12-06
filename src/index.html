@@ -3,6 +3,17 @@
 
 <head>
   <meta charset="UTF-8" />
+  <!-- Cascade layers, lowest priority first. Declared here, before every
+       stylesheet, because the first mention of a layer fixes its place (the
+       build may reorder the stylesheets). A higher layer wins whatever the
+       file order or specificity; within one layer, the usual rules apply.
+       - elements: main.css (page basics, shared element styles)
+       - control-base: controls.css (the round buttons' base look)
+       - base ... debug: cube.css, by section; controls places the buttons
+       - motion: reduced-motion overrides, always win -->
+  <style>
+    @layer elements, control-base, base, shared, components, themes, controls, debug, motion;
+  </style>
   <title>Vesihiisi – from desert to space through stone and moss</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Vesihiisi - Organic stoner & space rock from Helsinki">
