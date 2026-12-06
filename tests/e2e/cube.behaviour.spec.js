@@ -100,7 +100,6 @@ test('iddqd goes inside the cube; (x), Escape and iddqd come back out', async ({
   await expect(html).toHaveClass(/\binside\b/);
   await expect(doomed).toBeVisible();
   await expect(page).toHaveURL(/#3$/); // a secret: not in the URL
-  await page.keyboard.press('ArrowLeft'); // no turning inside (yet)
 
   await page.locator('.doomed__close').click();
   await expect(doomed).toBeHidden();
@@ -118,6 +117,34 @@ test('iddqd goes inside the cube; (x), Escape and iddqd come back out', async ({
   await page.keyboard.type('iddqd');
   await expect(doomed).toBeHidden();
   expect(await front(page)).toBe('1');
+});
+
+test('arrow keys turn the room inside the doomed cube, then it rests', async ({ page }) => {
+  await open(page, STILL, 2);
+  await page.keyboard.type('iddqd');
+  await expect(page.locator('html')).toHaveClass(/\binside\b/);
+  const room = page.locator('.doomed__room');
+  // Record every turn the room takes (a turn is over in ~250ms).
+  await page.evaluate(() => {
+    window.roomTurns = new Set();
+    const el = document.querySelector('.doomed__room');
+    new MutationObserver(() => {
+      const m = /rotate([XY])/.exec(el.style.transform);
+      if (m) window.roomTurns.add(m[1]);
+    }).observe(el, { attributes: true, attributeFilter: ['style'] });
+  });
+  for (const [key, axis] of [
+    ['ArrowLeft', 'Y'],
+    ['ArrowUp', 'X'],
+  ]) {
+    await page.keyboard.press(key);
+    await expect.poll(() => page.evaluate((a) => window.roomTurns.has(a), axis)).toBe(true);
+    await expect(room).not.toHaveAttribute('style', /rotate/); // back at rest
+    await expect(page.locator('.doomed__wall--copy').first()).toHaveCSS('visibility', 'hidden');
+  }
+  // Still inside, and the cube outside hasn't turned.
+  await expect(page.locator('html')).toHaveClass(/\binside\b/);
+  expect(await front(page)).toBe('2');
 });
 
 test('six taps on the moon go inside the cube', async ({ page }) => {

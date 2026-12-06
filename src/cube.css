@@ -1317,6 +1317,12 @@
   hides the scene (.inside on <html>). Layers, back to front: the video,
   the fading logo, the starfield, and the spinning Grünbaum star in a
   faint, hue-cycling green tint.
+
+  Turning inside: the room (.doomed__room) holds two identical walls, the
+  front one and a copy (hidden at rest). For a turn cube.js puts the
+  camera in the room's centre (perspective = the wall's distance) and the
+  copy 90deg to the side, and turns the room; each wall's shade darkens
+  it as it turns away. At rest nothing is transformed.
 */
 @layer themes {
   .doomed {
@@ -1324,6 +1330,15 @@
     inset: 0;
     overflow: hidden;
     background: #000;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+    /* perspective: set by cube.js for a turn, in px */
+  }
+
+  .doomed.is-dragging {
+    cursor: grabbing;
   }
 
   .inside .cube-scene {
@@ -1333,6 +1348,52 @@
   /* Over the scene for a moment while leaving (cube.js leaveInside). */
   .doomed--over {
     z-index: 1;
+  }
+
+  .doomed__room {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+
+  .doomed__wall {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    isolation: isolate;
+    background: #000;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  /* Vignette on every wall: each darkens toward its edges, so the room's
+     corners and edges sit in shadow as they turn into view (and at rest it
+     frames the screen). Above the wall's layers, under its shade. */
+  .doomed__wall::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: radial-gradient(
+      ellipse at center,
+      transparent 60%,
+      rgba(0, 0, 0, 0.4) 82%,
+      rgba(0, 0, 0, 0.85) 100%
+    );
+    pointer-events: none;
+  }
+
+  .doomed__wall--copy {
+    visibility: hidden;
+  }
+
+  .doomed__shade {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .doomed__video {

@@ -83,7 +83,6 @@ A secret: the inside of the cube. Its walls show the doomed.html view.
   then the copy in object storage (VITE_VIDEO_URL).
 - An (x) button, top right, in the cube's control style.
 - Auto-rotation pauses inside, and resumes when you leave.
-- Drag and arrow keys do nothing inside for now (they are for phase 2).
 
 **Leaving**
 
@@ -94,9 +93,17 @@ A secret: the inside of the cube. Its walls show the doomed.html view.
 - It stays a secret: nothing in the address (no #7), and a reload always
   lands outside.
 
-#### Phase 2 (do not implement yet)
+#### Phase 2: turning inside (done)
 
-- Turning inside: drag / arrow keys turn the cube from the inside, all
-  six walls showing the doomed view.
+- Drag / arrow keys turn the cube from the inside, all walls showing the
+  doomed view. The wall follows the finger, like outside.
+- The camera is in the middle of a box room: the turning walls meet at a
+  corner, with the ceiling and floor (left/right turns) or the side walls
+  (up/down) in view. A wall turning away darkens.
+- No bounce inside (it would show a gap past the last wall).
+- (x) / Escape / iddqd wait until a turn has settled.
+
+#### Later (do not implement yet)
+
 - Alternative entry: the cube flips inside out (a half turn landing on
   the inside of the front wall), instead of flying through.

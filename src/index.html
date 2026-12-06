@@ -61,22 +61,50 @@
        it. Video sources as in doomed.html (vite-ignore: the build leaves
        these links as they are). It sits before the scene, so the cube
        covers it while it's open. -->
+  <!-- Turning inside (drag, arrow keys): every wall is the same, so there
+       are two: the one in front, and a copy that cube.js swings in from
+       the side during a turn (hidden at rest). The copy shows the video
+       through a canvas, drawn from the front wall's video while turning,
+       so it's only fetched once. Both walls are shown together, so their
+       animations run in step. -->
   <div class="doomed" hidden>
-    <video class="doomed__video" muted loop playsinline preload="none">
-      <source src="./video/doom-drool-short.mp4" type="video/mp4" vite-ignore>
-      <source src="%VITE_VIDEO_URL%" type="video/mp4" vite-ignore>
-    </video>
-    <div class="doomed__logo" aria-hidden="true"></div>
-    <div class="space__container" aria-hidden="true">
-      <div class="stars"></div>
-      <div class="stars"></div>
-      <div class="stars"></div>
-      <div class="stars"></div>
-      <div class="stars"></div>
-    </div>
-    <div class="doomed__tint fullscreen" aria-hidden="true">
-      <div class="doomed__star">
-        <div class="doomed__spin"></div>
+    <div class="doomed__room">
+      <div class="doomed__wall">
+        <video class="doomed__video" muted loop playsinline preload="none">
+          <source src="./video/doom-drool-short.mp4" type="video/mp4" vite-ignore>
+          <source src="%VITE_VIDEO_URL%" type="video/mp4" vite-ignore>
+        </video>
+        <div class="doomed__logo" aria-hidden="true"></div>
+        <div class="space__container" aria-hidden="true">
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+        </div>
+        <div class="doomed__tint fullscreen" aria-hidden="true">
+          <div class="doomed__star">
+            <div class="doomed__spin"></div>
+          </div>
+        </div>
+        <span class="doomed__shade" aria-hidden="true"></span>
+      </div>
+      <div class="doomed__wall doomed__wall--copy" aria-hidden="true">
+        <canvas class="doomed__video"></canvas>
+        <div class="doomed__logo"></div>
+        <div class="space__container">
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+          <div class="stars"></div>
+        </div>
+        <div class="doomed__tint fullscreen">
+          <div class="doomed__star">
+            <div class="doomed__spin"></div>
+          </div>
+        </div>
+        <span class="doomed__shade"></span>
       </div>
     </div>
     <button class="control doomed__close" type="button">
