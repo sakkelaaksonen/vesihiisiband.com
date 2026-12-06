@@ -1,0 +1,51 @@
+/*
+  Round control buttons, shared by the cube (index.html, cube.css section 6)
+  and the projector page (doomed.html, doomed.css). The buttons themselves
+  (play/pause, menus) are styled by each page.
+
+  In the "controls" cascade layer; on the cube page the layer order is set
+  in main.css, so link this after main.css.
+*/
+@layer controls {
+  :root {
+    --accent: #3dff6e; /* progress ring, playhead, focus outlines */
+    --control-size: 44px;
+    --control-gap: 8px;
+    --control-edge: 1rem; /* distance from the screen's top/right edge */
+    --control-bg: rgba(0, 0, 0, 0.45);
+    --control-bg-hover: rgba(0, 0, 0, 0.7);
+  }
+
+  /* Round buttons on a dark translucent backing, which keeps them readable
+     on every picture. */
+  .control {
+    position: relative;
+    display: block;
+    width: var(--control-size);
+    height: var(--control-size);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--control-bg);
+    cursor: pointer;
+  }
+
+  .control:hover {
+    background: var(--control-bg-hover);
+  }
+
+  .control:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Text for screen readers only. */
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
