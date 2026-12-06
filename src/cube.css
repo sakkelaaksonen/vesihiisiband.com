@@ -1486,15 +1486,11 @@
 }
 
 @layer motion {
-  /* Reduced motion: the video plays; the logo, stars, star and tint hold
-     still. */
-  .motion-reduced :is(.doomed__logo, .doomed__tint, .doomed__star, .doomed__spin),
-  .motion-reduced .doomed .stars {
+  /* Reduced motion: the video plays; the logo, star and tint hold still.
+     The starfield always plays as is (never as static dots), as on the
+     faces. */
+  .motion-reduced :is(.doomed__logo, .doomed__tint, .doomed__star, .doomed__spin) {
     animation: none;
-  }
-
-  .motion-reduced .doomed .stars {
-    opacity: 0.5;
   }
 }
 
