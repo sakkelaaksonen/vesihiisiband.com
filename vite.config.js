@@ -1,7 +1,7 @@
 /*
   Build: npm run build -> dist/ (Sevalla's publish directory).
 
-  - src/ is the site's source; both pages are entry points.
+  - src/ is the site's source; each page (index, doomed, info) is an entry point.
   - The cube page comes as one file: its built (minified) CSS and JS are
     inlined into index.html, and the HTML is minified (see singleFile).
     The browser keeps the page and rechecks it on each visit (Sevalla's
@@ -122,6 +122,7 @@ export default defineConfig({
       input: {
         index: resolve(src, 'index.html'),
         doomed: resolve(src, 'doomed.html'),
+        info: resolve(src, 'info.html'),
       },
     },
   },

@@ -1240,6 +1240,26 @@
   .social-open .social__link:nth-child(3) {
     transition-delay: 0.1s;
   }
+
+  /* Band info: an "i" button top left, linking to info.html. */
+  .info {
+    position: absolute;
+    top: var(--control-edge);
+    left: var(--control-edge);
+    z-index: 10;
+    color: #fff;
+    text-decoration: none;
+  }
+
+  .info__icon {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font:
+      italic bold 22px / 1 Georgia,
+      serif;
+  }
 }
 
 @layer motion {
