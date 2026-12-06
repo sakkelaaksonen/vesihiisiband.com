@@ -13,10 +13,12 @@
   faces without a data-slot.
 
   Sections: settings, faces, stage (layout + lighting), turning, routing
-  (#hash), auto-rotation, input, intro, start. Pure logic lives in js/:
-  die.js (orientation), spring.js (snap physics), flags.js (URL flags),
-  effects.js (CSS effect helpers), controls.js (buttons).
+  (#hash), auto-rotation, inside (the doomed cube), input, intro, start.
+  Pure logic lives in js/: die.js (orientation), spring.js (snap physics),
+  flags.js (URL flags), effects.js (CSS effect helpers), controls.js
+  (buttons), codeword.js (typed code words).
 */
+import { codeWord } from './js/codeword.js';
 import { initPlayButton, initSocialMenu } from './js/controls.js';
 import { opposite, pathTo, turn, turnAll } from './js/die.js';
 import { randomizeFlicker } from './js/effects.js';
@@ -99,6 +101,7 @@ const state = {
   targetFace: null, // face being turned to after a hash change
   ring: { axis: 'y', angles: new Map() }, // laid-out faces: face -> angle
   auto: { timer: 0, moves: [], active: false, start: 0, wait: 0 },
+  inside: false, // in the doomed cube (or flying in or out of it)
 };
 
 // --- Stage: layout and lighting ---------------------------------------
@@ -228,7 +231,7 @@ function snapTo(axis, from, target, velocity = 0) {
 
 // A full quarter turn (keys, routing, auto-rotation).
 function rotate(axis, dir) {
-  if (state.busy || state.drag) return;
+  if (state.busy || state.drag || state.inside) return;
   layoutRing(axis);
   snapTo(axis, 0, dir * 90);
 }
@@ -293,6 +296,7 @@ function scheduleAuto(ms) {
 }
 
 function autoTick() {
+  if (state.inside) return; // leaving reschedules
   if (document.hidden) return scheduleAuto(randomAutoDelay());
   // The user is mid-gesture or something is already moving: don't turn the
   // cube out from under them.
@@ -316,6 +320,148 @@ function continueAuto() {
 // 0-1 through the current wait, for the play button's ring.
 const autoProgress = () =>
   state.auto.wait ? Math.min(1, (performance.now() - state.auto.start) / state.auto.wait) : 1;
+
+// --- Inside: the doomed cube (face 7) --------------------------------------
+// A secret: typing "iddqd", or tapping face 6's moon six times in a row,
+// flies through the front face into the cube, whose wall shows doomed.html's
+// view (.doomed in index.html, cube.css section 8). The (x) button, Escape
+// or "iddqd" again fly back out through face 1. Not in the URL: a reload
+// lands outside. Turning inside comes later; drag and keys wait meanwhile.
+
+const FLY_MS = 1100; // the flight in or out
+const FADE_MS = 400; // reduced motion: a plain crossfade instead
+// How close the face comes to the viewer, as a share of the perspective
+// distance: at the end it shows ~12x its size (it has faded out by then).
+const FLY_DEPTH = 0.92;
+const MOON_TAPS = 6;
+const MOON_TAP_GAP_MS = 1500; // a longer pause starts the count over
+
+const doomed = document.querySelector('.doomed');
+const doomedVideo = doomed.querySelector('.doomed__video');
+const doomedClose = doomed.querySelector('.doomed__close');
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const between = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+
+// The flight at `p`, 0 (outside, at rest) to 1 (inside): the front face comes
+// toward the viewer and fades out; the wall behind grows to full size and
+// fades in. Reduced motion: only the fades.
+function setFly(p) {
+  const face = faces[state.die.front];
+  if (flags.reduced) {
+    face.style.opacity = (1 - p).toFixed(3);
+    doomed.style.opacity = p.toFixed(3);
+    return;
+  }
+  const distance = Math.max(window.innerWidth, window.innerHeight) * 1.5; // = perspective
+  cube.style.transform = `translateZ(${(p * FLY_DEPTH * distance).toFixed(1)}px)`;
+  face.style.opacity = (1 - between(0.45, 0.85, p)).toFixed(3);
+  doomed.style.opacity = between(0.35, 0.9, p).toFixed(3);
+  doomed.style.transform = `scale(${(0.6 + 0.4 * p).toFixed(4)})`;
+}
+
+function fly(inward, done) {
+  state.busy = true;
+  setPerspective();
+  const ms = flags.reduced ? FADE_MS : FLY_MS;
+  let t0 = null;
+  const step = (now) => {
+    t0 ??= now;
+    const t = Math.min(1, (now - t0) / ms);
+    const e = easeInOut(t);
+    setFly(inward ? e : 1 - e);
+    if (t < 1) return requestAnimationFrame(step);
+    state.busy = false;
+    done();
+  };
+  requestAnimationFrame(step);
+}
+
+function enterInside() {
+  if (state.inside || state.busy || state.drag) return;
+  state.inside = true;
+  clearTimeout(state.auto.timer);
+  socialMenu?.close();
+  doomed.hidden = false;
+  setFly(0);
+  // Muted, so browsers allow it; if no source loads, the wall shows without
+  // the video.
+  doomedVideo.play().catch(() => {});
+  fly(true, () => {
+    document.documentElement.classList.add('inside'); // hides the scene
+    scene.inert = true;
+    doomedClose.focus({ preventScroll: true });
+  });
+}
+
+// Leaving comes out through face 1, whichever face went in. Face 1 is put in
+// front and shown at rest for two frames first, under the wall (.doomed--over),
+// so the browser draws it at its normal size before the flight. Otherwise
+// its first drawing would be right at the camera, ~12x its size and at low
+// resolution, which the cube's will-change: transform (cube.css) makes
+// Chrome keep: the face stayed broken after landing. (Flying in, the face
+// is already drawn.) The wall is a hair transparent meanwhile, so the
+// browser doesn't skip drawing what it covers.
+function leaveInside() {
+  if (!state.inside || state.busy) return;
+  state.busy = true;
+  faces[state.die.front].style.opacity = '';
+  state.die = turnAll(state.die, pathTo(state.die, 1));
+  layoutRest();
+  doomed.classList.add('doomed--over');
+  doomed.style.opacity = '0.99';
+  document.documentElement.classList.remove('inside');
+  scene.inert = false;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      doomed.classList.remove('doomed--over');
+      setFly(1);
+      fly(false, landed);
+    }),
+  );
+}
+
+function landed() {
+  state.inside = false;
+  doomed.hidden = true;
+  doomedVideo.pause();
+  doomed.style.opacity = '';
+  doomed.style.transform = '';
+  faces[state.die.front].style.opacity = '';
+  layoutRest();
+  // A face asked for (#1-#6) while inside, or the usual wait.
+  if (state.targetFace !== null) continueToTarget();
+  else {
+    writeHash();
+    scheduleAuto(AUTO_AFTER_USER_MS);
+  }
+}
+
+doomedClose.addEventListener('click', leaveInside);
+
+// The moon: each tap pulses the sphere, each pulse bigger and brighter than
+// the last; the sixth opens the inside. The ::after picture is pulsed with
+// the Web Animations API, over its own (CSS) animation. Reduced motion:
+// brightness only.
+const moonFace = cube.querySelector('.cube__face[data-theme="grid"]');
+const moon = { taps: 0, last: -Infinity };
+moonFace.querySelector('.moon').addEventListener('click', (e) => {
+  if (state.busy || state.inside) return;
+  moon.taps = e.timeStamp - moon.last < MOON_TAP_GAP_MS ? moon.taps + 1 : 1;
+  moon.last = e.timeStamp;
+  const scale = flags.reduced ? 1 : 1 + 0.04 * moon.taps;
+  const brightness = `brightness(${1 + 0.15 * moon.taps})`;
+  moonFace.animate(
+    [
+      { scale: 1, filter: 'brightness(1)' },
+      { scale, filter: brightness, offset: 0.3 },
+      { scale: 1, filter: 'brightness(1)' },
+    ],
+    { duration: 500, easing: 'ease-out', pseudoElement: '::after' },
+  );
+  if (moon.taps < MOON_TAPS) return;
+  moon.taps = 0;
+  enterInside();
+});
 
 // --- Input: pointer (touch + mouse) and keys ----------------------------
 
@@ -396,9 +542,14 @@ scene.addEventListener(
 scene.addEventListener('dragstart', (e) => e.preventDefault());
 
 let socialMenu; // set up in "Start"
+const iddqd = codeWord('iddqd');
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') return socialMenu?.close();
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && iddqd(e.key)) {
+    return state.inside ? leaveInside() : enterInside();
+  }
+  if (e.key === 'Escape') return state.inside ? leaveInside() : socialMenu?.close();
+  if (state.inside) return; // turning inside comes later
   const move = KEY_MOVES[e.key];
   if (!move) return;
   e.preventDefault();

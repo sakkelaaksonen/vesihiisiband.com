@@ -22,6 +22,24 @@ for (const face of [1, 2, 3, 4, 5, 6]) {
   }
 }
 
+// Flying out of the doomed cube lands on face 1, which should look just like
+// face 1 on a fresh load (same baseline).
+for (const from of [1, 6]) {
+  test(`face 1 after the doomed cube, entered from face ${from}`, async ({ page }) => {
+    await open(page, 'reduced=0&auto=0', from);
+    await settled(page);
+    await page.keyboard.type('iddqd');
+    await expect(page.locator('html')).toHaveClass(/\binside\b/); // flown in
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.doomed')).toBeHidden();
+    await settled(page);
+    await page.waitForTimeout(100); // the redraw after landing
+    await page.addStyleTag({ content: HIDE_FLICKER });
+    await freeze(page, 0);
+    await expect(page).toHaveScreenshot('face-1-t0.png');
+  });
+}
+
 test('controls with the social menu open', async ({ page }) => {
   await open(page, 'reduced=0&auto=1', 1);
   await settled(page);

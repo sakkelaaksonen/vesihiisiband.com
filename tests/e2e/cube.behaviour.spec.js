@@ -83,6 +83,53 @@ test('play/pause reloads with ?auto flipped and keeps the face', async ({ page }
   expect(await front(page)).toBe('2');
 });
 
+test('the (i) button links to the info page', async ({ page }) => {
+  await open(page, STILL, 1);
+  await frontFace(page).locator('.info').click();
+  await expect(page).toHaveURL(/info\.html$/);
+  await expect(page.getByRole('heading', { name: 'Technical Rider' })).toBeVisible();
+});
+
+test('iddqd goes inside the cube; (x), Escape and iddqd come back out', async ({ page }) => {
+  const doomed = page.locator('.doomed');
+  const html = page.locator('html');
+  await open(page, STILL, 3);
+  await expect(doomed).toBeHidden();
+
+  await page.keyboard.type('iddqd');
+  await expect(html).toHaveClass(/\binside\b/);
+  await expect(doomed).toBeVisible();
+  await expect(page).toHaveURL(/#3$/); // a secret: not in the URL
+  await page.keyboard.press('ArrowLeft'); // no turning inside (yet)
+
+  await page.locator('.doomed__close').click();
+  await expect(doomed).toBeHidden();
+  await settled(page);
+  expect(await front(page)).toBe('1'); // always back out through face 1
+  await expect(page).toHaveURL(/#1$/);
+
+  await page.keyboard.type('iddqd');
+  await expect(html).toHaveClass(/\binside\b/);
+  await page.keyboard.press('Escape');
+  await expect(doomed).toBeHidden();
+
+  await page.keyboard.type('iddqd');
+  await expect(html).toHaveClass(/\binside\b/);
+  await page.keyboard.type('iddqd');
+  await expect(doomed).toBeHidden();
+  expect(await front(page)).toBe('1');
+});
+
+test('six taps on the moon go inside the cube', async ({ page }) => {
+  await open(page, STILL, 6);
+  const moon = frontFace(page).locator('.moon');
+  for (let i = 0; i < 5; i++) await moon.click();
+  await expect(page.locator('.doomed')).toBeHidden();
+  await moon.click();
+  await expect(page.locator('html')).toHaveClass(/\binside\b/);
+  await expect(page.locator('.doomed')).toBeVisible();
+});
+
 test('?faceid=1 shows the badges, ?nologo=1 hides the social links', async ({ page }) => {
   await open(page, `${STILL}&faceid=1&nologo=1`, 1);
   await expect(frontFace(page).locator('.cube__debug')).toBeVisible();

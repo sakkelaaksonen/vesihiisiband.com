@@ -53,6 +53,38 @@
 </head>
 
 <body>
+  <!-- Face 7, the doomed cube: the inside wall, a copy of doomed.html's
+       view (cube.css section 8). A secret: cube.js flies through the front
+       face to it on "iddqd" or six taps on face 6's moon. Hidden until
+       then, so nothing in it loads before: its pictures are CSS
+       backgrounds and the video waits (preload="none") until cube.js plays
+       it. Video sources as in doomed.html (vite-ignore: the build leaves
+       these links as they are). It sits before the scene, so the cube
+       covers it while it's open. -->
+  <div class="doomed" hidden>
+    <video class="doomed__video" muted loop playsinline preload="none">
+      <source src="./video/doom-drool-short.mp4" type="video/mp4" vite-ignore>
+      <source src="%VITE_VIDEO_URL%" type="video/mp4" vite-ignore>
+    </video>
+    <div class="doomed__logo" aria-hidden="true"></div>
+    <div class="space__container" aria-hidden="true">
+      <div class="stars"></div>
+      <div class="stars"></div>
+      <div class="stars"></div>
+      <div class="stars"></div>
+      <div class="stars"></div>
+    </div>
+    <div class="doomed__tint fullscreen" aria-hidden="true">
+      <div class="doomed__star">
+        <div class="doomed__spin"></div>
+      </div>
+    </div>
+    <button class="control doomed__close" type="button">
+      <span class="doomed__x" aria-hidden="true"></span>
+      <span class="visually-hidden">Back outside the cube</span>
+    </button>
+  </div>
+
   <main class="cube-scene">
     <!-- For screen readers and search engines; the site itself has no text. -->
     <h1 class="visually-hidden">Vesihiisi</h1>
@@ -306,6 +338,9 @@
         <div class="mist" aria-hidden="true">
           <div class="mist__img"></div>
         </div>
+        <!-- The moon's secret tap area: six taps in a row open the doomed
+             cube (cube.js). Invisible, over the sphere in the picture. -->
+        <div class="moon" aria-hidden="true"></div>
         <span class="cube__debug">6</span>
         <span class="cube__shade" aria-hidden="true"></span>
         <a class="control autoplay" href="?auto=0">
